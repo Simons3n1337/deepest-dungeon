@@ -1,0 +1,24 @@
+// One person alone, for a window: own camera, own light, see-through background. Needs only the scene and the crowd of chars.js, nothing from the network.
+import { RenderTargetTexture, FreeCamera, Vector3, Color4, Constants, Matrix } from "@babylonjs/core";
+const AT = [1000, 1000], RATE = 1/24, EX = 2.15*.62;      // where they stand, far from everybody and every lamp; s between two pictures; brightness as in the last step of the game's own picture
+// the same curve as gradeFragmentShader, as a table: linear light 0..8 -> one byte
+const N = 8192, TOP = 8, CURVE = new Uint8ClampedArray(N + 1); for (let i = 0; i <= N; i++) { let x = i/N*TOP*EX; x = Math.max(0, Math.min(1, x*(2.51*x + .03)/(x*(2.43*x + .59) + .14))); CURVE[i] = 255*(x > .0031308 ? 1.055*x**(1/2.4) - .055 : x*12.92); }
+export function figure({ scene, crowd, ground }) {
+  const canvas = document.createElement("canvas"), g = canvas.getContext("2d"), cam = new FreeCamera("figure", new Vector3(), scene, false); cam.minZ = .1; cam.maxZ = 30; cam.fov = .42; let person = null, map = null, on = false, due = 0, turn = 0, pic = null, y0 = 0, busy = false, list = null, was = "";
+  const key = [0, 1].map(() => new Vector3()), pull = e => { turn += e.movementX*.012; }; canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); canvas.addEventListener("pointermove", pull); }); canvas.addEventListener("lostpointercapture", () => canvas.removeEventListener("pointermove", pull));
+  function size(w, h) { if (map && canvas.width === w && canvas.height === h) return; canvas.width = w; canvas.height = h; map?.dispose(); map = new RenderTargetTexture("figure", { width: w, height: h }, scene, false, true, Constants.TEXTURETYPE_HALF_FLOAT); map.samples = 4; map.clearColor = new Color4(0, 0, 0, 0); map.activeCamera = cam; map.ignoreCameraViewport = true; pic = g.createImageData(w, h); cam.freezeProjectionMatrix(Matrix.PerspectiveFovRH(cam.fov, w/h, cam.minZ, cam.maxZ, scene.getEngine().isNDCHalfZRange)); }      // its own proportions, not those of the screen
+  function shoot() {
+    const seen = crowd.all.map(p => [p.visible, p.lv]), mats = new Set(), kept = []; list = scene.meshes.filter(m => /^c_[mf]0_/.test(m.name)); map.renderList = list; for (const m of list) if (m.material?.setFloat) mats.add(m.material);
+    const [x, z] = AT, eye = cam.position, look = new Vector3(x, y0 + .90, z); eye.set(x, y0 + 1.12, z + 4.55); cam.setTarget(look); const fwd = look.subtract(eye).normalize(); key[0].set(x - 1.7, y0 + 2.7, z + 2.6); key[1].set(x + 1.9, y0 + 1.9, z - 1.8);
+    // everybody else out of the picture, our light in it; afterwards everything is as it was. The main picture sets its own lamps every time anyway
+    for (const p of crowd.all) p.visible = p === person; crowd.draw(eye, fwd, [], 0);
+    for (const m of mats) { const v = m._vectors3, f = m._floats; kept.push([m, v.openSky, f.sig, v.eye, f.moonMul, m._vectors3Arrays.lp, m._vectors3Arrays.lc]); m.setFloat("sig", 0); m.setFloat("moonMul", 1); m.setVector3("eye", eye); m.setVector3("openSky", new Vector3(.40, .41, .44)); m.setArray3("lp", [...key[0].asArray(), ...key[1].asArray(), 0, -99, 0, 0, -99, 0]); m.setArray3("lc", [37, 30, 22, 17, 21, 30, 0, 0, 0, 0, 0, 0]); }
+    map.render(); for (const [m, sky, sig, e, mul, lp, lc] of kept) { m.setVector3("openSky", sky); m.setFloat("sig", sig); m.setVector3("eye", e); m.setFloat("moonMul", mul); if (lp) m.setArray3("lp", lp); if (lc) m.setArray3("lc", lc); } crowd.all.forEach((p, i) => { [p.visible, p.lv] = seen[i]; });
+    busy = true; Promise.resolve(map.readPixels()).then(a => { busy = false; if (!on || !a || a.length !== pic.data.length) return; const d = pic.data, w = canvas.width, h = canvas.height; for (let j = 0; j < h; j++) for (let i = 0, o = j*w*4, q = (h - 1 - j)*w*4; i < w; i++, o += 4, q += 4) { const al = Math.min(1, a[q + 3]); if (al <= 0) { d[o + 3] = 0; continue; } for (let c = 0; c < 3; c++) d[o + c] = CURVE[Math.min(N, Math.max(0, a[q + c]/al*N/TOP | 0))]; d[o + 3] = al*255; } g.putImageData(pic, 0, 0); }, () => { busy = false; });
+  }
+  scene.onAfterRenderObservable.add(() => { if (!on || busy || due > 0) return; due = RATE; shoot(); });
+  return { canvas, get person() { return person; }, get on() { return on; },
+    // o = { sex, wear: { slot: look }, hold: name of the thing in the hand or null }
+    show(o, w, h) { size(w, h); if (person && crowd.all[person.row] !== person) person = null; if (!person) { person = crowd.add(o.sex); person.visible = false; y0 = ground(AT[0], -AT[1]); } if (person.sex !== o.sex) Object.assign(person, { sex: o.sex, hairp: null, la: null }); person.wear?.(o.wear ?? {}); person.arm(!!o.hold, o.hold ?? undefined); if (!on || was !== o.who) turn = 0; was = o.who; on = true; due = 0; },
+    hide() { on = false; }, step(dt) { if (!on) return; due -= dt; person.step(dt, AT[0], y0, AT[1], Math.PI + .3 + turn, 0, false, false, 0, true); } };
+}

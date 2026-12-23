@@ -1,0 +1,19 @@
+{
+  "name": "gloamwick",
+  "version": "0.1.0",
+  "description": "A browser MMORPG set on an island where it is always dusk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5193 --strictPort --host 127.0.0.1",
+    "server": "bun server/server.js",
+    "bots": "bun bots.js",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "9.40.0",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
+  }
+}

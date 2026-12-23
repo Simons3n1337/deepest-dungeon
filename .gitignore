@@ -1,0 +1,14 @@
+node_modules
+work/
+data/
+dist/
+.vite/
+*.db
+*.db-shm
+*.db-wal
+*.db.before-*
+*.log
+.env
+.env.*
+HOLD
+HANDOVER*.md

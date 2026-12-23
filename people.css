@@ -1,0 +1,3 @@
+/* Only where things are; how they look is in skin.css */
+#who{position:fixed;left:0;top:0;min-width:calc(180px*var(--k,1));padding:6px;font-size:calc(16px*var(--k,1));line-height:1.3;z-index:6}#who[hidden]{display:none}#who b{display:block;padding:4px 10px 6px;color:var(--t-gold)}
+#who button{display:block;width:100%;padding:6px 10px;font:inherit;text-align:left;color:inherit;background:none;border:0;cursor:pointer}#who button:hover:not(:disabled),#who button:focus-visible{background:rgba(230,223,207,.13);outline:none}#who button:disabled{color:#77746c;cursor:default}

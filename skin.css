@@ -1,0 +1,13 @@
+/* The look of menu, group, chat and invitation, and nothing else: replace this file once the style is decided.
+   Frames .t-frame, buttons .t-btn, fields .t-field, sliders .t-range, bars .t-bar (fill <i>, text <b>), faces .t-face. Sizes of the parts are variables too. */
+:root{--t-font:Alegreya,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--t-ink:#efe6d2;--t-dim:#a9adb0;--t-gold:#e2b878;--t-group:#8cbde0;--t-whisper:#c3a2dc;--t-line:#55524c;--t-edge:#77736a;--t-back:rgba(14,14,17,.86);--t-shade:0 1px 2px #000,0 0 3px #000,0 0 5px #000;
+  --mate-w:208px;--mate-gap:6px;--mate-pad:4px 9px 6px;--face:0px;--hp-h:13px;--menu-w:620px;--menu-h:470px}
+.t-frame{box-sizing:border-box;font-family:var(--t-font);color:var(--t-ink);background:var(--t-back);border:1px solid var(--t-edge)}
+.t-btn{font:700 16px/1.3 var(--t-font);color:var(--t-ink);background:#26272c;border:1px solid var(--t-edge);padding:.4em 1.2em;cursor:pointer}.t-btn:hover{background:#34353b}.t-btn[aria-selected=true]{color:var(--t-gold);border-color:var(--t-gold)}
+.t-btn:focus-visible,.t-range:focus-visible,.t-check:focus-visible,.mate:focus-visible{outline:2px solid var(--t-gold);outline-offset:2px}
+.t-field{box-sizing:border-box;font:16px/1.35 var(--t-font);color:var(--t-ink);background:var(--t-back);border:1px solid var(--t-edge);border-radius:0;padding:6px 10px;outline:none}.t-field:focus{border-color:var(--t-gold)}.t-field::placeholder{color:#8d9094}
+.t-range,.t-check{accent-color:#d99a4e}
+.t-bar{position:relative;display:block;height:var(--hp-h);background:#241110;overflow:hidden}.t-bar i{position:absolute;inset:0 auto 0 0;background:url(/ui_red.png) 0 0/206px 100%;transition:width .15s ease-out}.t-bar b{position:absolute;inset:0;text-align:center;font-size:calc(var(--hp-h) - 1px);line-height:var(--hp-h);text-shadow:0 1px 1px #000,0 0 3px #000}
+.t-face{display:block;width:var(--face);height:var(--face);background-size:cover}
+.mate.t-frame{border-color:var(--t-line)}.mate.t-frame:hover{border-color:#8d8778}.mate.t-frame.on{border-color:var(--t-gold)}
+@media (prefers-reduced-motion:reduce){.t-bar i{transition:none}}

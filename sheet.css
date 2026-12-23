@@ -1,0 +1,8 @@
+/* Only where things are; .win, .place and .sums come from hud.css */
+#sheet{left:22px;top:min(300px*var(--k,1),100vh - 692px*var(--k,1));width:404px;transform:scale(var(--k,1));transform-origin:0 0}#sheet .level{margin:0 0 8px;text-align:center}
+#sheet .doll{position:relative;display:grid;grid-template:auto auto/52px 1fr 52px;gap:8px}#sheet .left,#sheet .right{display:flex;flex-direction:column;gap:8px;z-index:1}#sheet .left{grid-column:1}#sheet .right{grid-column:3;grid-row:1}#sheet .down{grid-column:1/4;grid-row:2;display:flex;justify-content:center;gap:10px;z-index:1}
+#sheet canvas{position:absolute;left:50%;top:0;width:230px;height:364px;margin-left:-115px;cursor:grab;touch-action:none}#sheet canvas:active{cursor:grabbing}#sheet .place.bare{opacity:.75}#sheet .sums[hidden]{display:none}#sheet .soon{filter:brightness(2.1)}
+/* behind the figure in the character window: lantern light on the wall and a shadow on the floor */
+#sheet .doll::before{content:"";position:absolute;left:52px;right:52px;top:-6px;height:424px;background:radial-gradient(84px 11px at 50% 352px,rgba(0,0,0,.7),transparent),radial-gradient(50% 56px at 50% 356px,rgba(196,140,74,.30),transparent),radial-gradient(50% 190px at 50% 196px,rgba(176,128,76,.30),rgba(120,84,50,.11) 62%,transparent)}
+/* a full group reaches down to the window: then it stands to the right of the frames */
+body:has(#group .mate:nth-child(4):not([hidden])) #sheet{left:calc(14px + 222px*var(--k,1))}
