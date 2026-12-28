@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gloamwick · Hillside comparison</title>
+<link rel="icon" href="data:,">
+<style>
+  @font-face { font-family: Alegreya; src:url("/fonts/alegreya-700.woff2") format("woff2"); font-weight:700 }
+  * { box-sizing:border-box }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0b141a; color:#e7eeed; font:15px/1.35 system-ui,sans-serif }
+  body { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+  header, footer, nav { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+  header, footer { padding:12px clamp(12px,3vw,42px); justify-content:space-between; border-color:#35474b; background:linear-gradient(100deg,#15242b,#0d181e) }
+  header { border-bottom:1px solid #49554e }
+  h1 { font:700 clamp(21px,2.4vw,27px)/1.1 Alegreya,Georgia,serif; color:#f8dfaf; margin:0 }
+  small { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:#adc4c0; font-weight:650 }
+  iframe { border:0; width:100%; height:100%; display:block }
+  footer { color:#bcd0ce; font-size:14px; border-top:1px solid #35474b }
+  b { color:#f1d9a8 }
+  button, a { color:inherit; font:inherit; font-weight:560; text-decoration:none }
+  button { cursor:pointer; padding:8px 13px; border:1px solid #495b5c; border-radius:5px; background:#1b2c33 }
+  button:hover, button:focus-visible { background:#294650; border-color:#b4d1ce }
+  [aria-pressed=true] { background:#a3ded0; color:#122422; border-color:#a3ded0 }
+  [aria-pressed=true]:hover, [aria-pressed=true]:focus-visible { background:#c5eee0 }
+  a { color:#a3ded0 }
+  a:hover { text-decoration:underline }
+  nav+nav { border-left:1px solid #495b5c; padding-left:13px }
+  #controls { display:flex; align-items:center; gap:13px; flex-wrap:wrap }
+  #controls[hidden] { display:none }
+  @media(max-width:940px) {header { justify-content:center } h1 { display:inline; font-size:22px; margin-left:6px } small {font-size:10px} footer { justify-content:center; font-size:13px } }
+  @media(max-width:720px) {#controls { gap:6px; justify-content:center } nav+nav { padding-left:0; border:0 } nav {gap:4px} button {font-size:13px; padding:7px 9px} header,footer {padding:8px 6px} footer {text-align:center; font-size:12px} }
+</style>
+<header>
+  <div><small>Gloamwick &nbsp;/&nbsp; Movement 03</small><h1>Hillside comparison</h1></div>
+  <div id="controls" hidden>
+    <nav aria-label="Foot placement">
+      <button id="before" aria-pressed="false">Step 2</button>
+      <button id="after" aria-pressed="true">Step 3</button>
+    </nav>
+    <nav aria-label="Camera">
+      <button id="stance" aria-pressed="true">Full view</button>
+      <button id="boots" aria-pressed="false">Boots</button>
+      <button id="play" aria-pressed="false">Play</button>
+    </nav>
+    <nav aria-label="Character">
+      <button id="swap">Switch character</button>
+      <button id="reset">Reset</button>
+    </nav>
+  </div>
+</header>
+<iframe title="Gloamwick hillside" src="/?bench&amp;crowd=0&amp;at=-43,181,90&amp;sex=m"></iframe>
+<footer>
+  <span id="hint" aria-live="polite">Loading the village hillside…</span>
+  <a href="/">Open the multiplayer preview ↗</a>
+</footer>
+<script type="module">
+  // A local comparison page only. The game has its own unmodified camera and bindings.
+  const button = id => document.getElementById(id);
+  const win = document.querySelector("iframe").contentWindow;
+  const ready = () => win.__ready && win.__t;
+  while (!ready()) await new Promise(resolve => setTimeout(resolve, 50));
+  const {me, K, S, own, gz, swap} = win.__t, solve = me.fitFeet;
+  const canvas = win.document.querySelector("canvas");
+  const hint = button("hint");
+  let mode = "stance", shot;
+  // Keep the whole jump visible in the two inspection angles.
+  win.__t.scene.onAfterRenderObservable.add(()=>{
+    if (mode==="play" || !shot) return;
+    const rise=Math.max(0,me.y-gz(-43,181));
+    win.__cam[2]=shot[2]+rise;
+    win.__cam[5]=shot[5]+rise;
+  });
+  function focus() {
+    win.focus();
+    canvas.focus();
+  }
+  function select(ids, chosen) {
+    for (const id of ids) button(id).setAttribute("aria-pressed", String(chosen === id));
+  }
+  function feet(on) {
+    me.fitFeet = on ? solve : null;
+    me.footing = null;
+    select(["before","after"],on ? "after" : "before");
+  }
+  function view(next) {
+    mode = next;
+    select(["stance","boots","play"],mode);
+    if (mode === "play") {
+      win.__cam = undefined;
+      Object.assign(S,{pitch:.4, dist:4, off:0});
+      hint.innerHTML = "<b>WASD</b> move &nbsp; · &nbsp; <b>Z</b> walk or run &nbsp; · &nbsp; <b>Space</b> jump &nbsp; · &nbsp; <b>Reset</b> return to the hill";
+    } else {
+      const [x,y,z,t] = mode === "boots" ? [.88,-1.47,.29,.45] : [1.52,-2.36,.71,.83];
+      const base = gz(-43,181);
+      shot = [-43+x,181+y,base+z,-43,181,base+t];
+      win.__cam = shot.slice();
+      Object.assign(S,{pitch:.75,dist:5.6,off:0});
+      hint.innerHTML = "<b>← →</b> turn &nbsp; · &nbsp; <b>Space</b> jump &nbsp; · &nbsp; <b>F</b> fighting stance &nbsp; · &nbsp; <b>WASD</b> start playing";
+    }
+  }
+  function reset(next="stance") {
+    K.clear();
+    own.reset(own.epoch+1, {x:-43,y:181,z:gz(-43,181),h:Math.PI/2});
+    Object.assign(S, {walk:false, auto:false, cl:0, cz:undefined, cur:5.6});
+    me.footing = null;
+    me.play(null);
+    me.ready(false);
+    me.arm(false);
+    me.wear({chest:1,legs:2,feet:4,waist:3});
+    view(next);
+  }
+  const actions = {
+    before:()=>feet(false), after:()=>feet(true),
+    reset:()=>reset(), swap:()=>swap(),
+    stance:()=>mode==="play"?reset():view("stance"),
+    boots:()=>mode==="play"?reset("boots"):view("boots"),
+    play:()=>view("play")
+  };
+  for (const [id,fn] of Object.entries(actions)) button(id).onclick = () => {fn();focus();};
+  win.addEventListener("keydown",event=>{
+    if (mode!=="play" && ["KeyA","KeyD","KeyS","KeyW","KeyR","ArrowUp","ArrowDown"].includes(event.code)) view("play");
+  }, true);
+  canvas.addEventListener("mousedown",()=>{ if (mode!=="play") view("play"); },true);
+  canvas.addEventListener("wheel",()=>{ if (mode!=="play") view("play"); },true);
+  button("controls").hidden=false;
+  reset();
+  focus();
+</script>
+</html>

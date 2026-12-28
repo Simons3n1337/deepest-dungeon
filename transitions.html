@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gloamwick · Movement replay</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./replays/view.css">
+</head>
+<body>
+<main>
+<header>
+  <div><small>Gloamwick &nbsp;/&nbsp; Movement 04</small><h1>Movement replay</h1></div>
+  <div class="actions">
+    <div role="group" aria-label="Movement version" class="switch">
+      <button id="prev" aria-pressed="false">Step 3</button><button id="next" aria-pressed="true">Step 4</button>
+    </div>
+    <button id="swap">Switch character</button>
+    <a href="/">Play Step 5 <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<nav aria-label="Replay scene" id="cases"></nav>
+<section id="stage" aria-label="Synchronized gameplay replays">
+  <article>
+    <canvas id="local" width="704" height="544" aria-label="Recorded view of the player"></canvas>
+    <h2>Player</h2><output id="localPose"></output>
+  </article>
+  <article>
+    <canvas id="other" width="704" height="544" aria-label="The same player as seen by a nearby observer"></canvas>
+    <h2>Observer</h2><output id="otherPose"></output>
+  </article>
+  <div id="loading" role="status">Loading the island…</div>
+</section>
+<section class="playback" aria-label="Playback controls">
+  <button id="play" aria-label="Pause replay" title="Play or pause (Space)">Pause</button>
+  <button id="restart" title="Restart scene" aria-label="Restart scene">↺</button>
+  <div class="bar">
+    <input id="scrub" aria-label="Time in the replay" type="range" min="0" max="1" value="0" step=".001">
+    <div id="marks" aria-hidden="true"></div>
+  </div>
+  <output id="readout"></output>
+  <select id="rate" aria-label="Playback speed">
+    <option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option>
+  </select>
+</section>
+<div class="caption">
+  <p><span id="description"></span> <button id="cue">Show key frame</button></p>
+  <div id="settings"></div>
+</div>
+<footer>Both views use the moving player’s clock. Network delay is removed for comparison. Gold marks show ground contact. <span>Space pauses &nbsp;·&nbsp; ← → step through frames &nbsp;·&nbsp; 3 / 4 switch versions</span></footer>
+</main>
+<iframe id="island" aria-hidden="true" tabindex="-1" title="Island renderer" src="/?bench&amp;crowd=0&amp;at=16,-26,0&amp;sex=f"></iframe>
+<script type="module" src="./replays/view.js"></script>
+</body></html>

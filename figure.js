@@ -19,6 +19,6 @@ export function figure({ scene, crowd, ground }) {
   scene.onAfterRenderObservable.add(() => { if (!on || busy || due > 0) return; due = RATE; shoot(); });
   return { canvas, get person() { return person; }, get on() { return on; },
     // o = { sex, wear: { slot: look }, hold: name of the thing in the hand or null }
-    show(o, w, h) { size(w, h); if (person && crowd.all[person.row] !== person) person = null; if (!person) { person = crowd.add(o.sex); person.visible = false; y0 = ground(AT[0], -AT[1]); } if (person.sex !== o.sex) Object.assign(person, { sex: o.sex, hairp: null, la: null }); person.wear?.(o.wear ?? {}); person.arm(!!o.hold, o.hold ?? undefined); if (!on || was !== o.who) turn = 0; was = o.who; on = true; due = 0; },
+    show(o, w, h) { size(w, h); if (person && crowd.all[person.row] !== person) person = null; if (!person) { person = crowd.add(o.sex); person.visible = false; y0 = ground(AT[0], -AT[1]); } if (person.sex !== o.sex) Object.assign(person, { sex: o.sex, hairp: null, la: null }); person.wear?.(o.wear ?? {}); person.arm(!!o.hold, o.hold ?? undefined); person.shield(o.shield ?? null); if (!on || was !== o.who) turn = 0; was = o.who; on = true; due = 0; },
     hide() { on = false; }, step(dt) { if (!on) return; due -= dt; person.step(dt, AT[0], y0, AT[1], Math.PI + .3 + turn, 0, false, false, 0, true); } };
 }

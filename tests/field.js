@@ -1,0 +1,5 @@
+// An open field for tests that need room to run: the middle of the nearest spot to the start with nothing solid, no water and no steep ground for r metres around. Looked up, so that it stays true when the island changes
+import { SOLIDS, deep, gz } from "../solids.js"; import { MAPS } from "../shared/maps.js"; const known = {};
+export function field(r) { if (known[r]) return known[r]; const { x: sx, y: sy } = MAPS.island.start;
+  for (let i = 0; i < 60000; i++) { const a = i*2.39996, d = Math.sqrt(i), x = Math.round(sx + Math.cos(a)*d), y = Math.round(sy + Math.sin(a)*d); if (SOLIDS.some(s => Math.hypot(s.x - x, s.y - y) < r + (s.r ?? Math.hypot(s.hx, s.hy)))) continue; let ok = true; for (let k = 0; k < 64 && ok; k++) for (const q of [.33, .66, 1]) { const u = x + Math.cos(k*.098)*r*q, v = y + Math.sin(k*.098)*r*q; if (deep(u, v) > -.3 || Math.hypot(gz(u + .5, v) - gz(u - .5, v), gz(u, v + .5) - gz(u, v - .5)) > .5) { ok = false; break; } } if (ok) return known[r] = { x, y, z: gz(x, y) }; }
+  throw Error("no open field of " + r + " m"); }

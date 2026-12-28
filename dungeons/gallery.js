@@ -1,0 +1,4 @@
+// A row of bays with one piece in each, in the dungeon's own light: ?show=bowl,chest,toolwall@h   (@h hangs on the upper wall, @w stands against the wall, @n number: metres from the middle, nothing: free)
+import { key } from "./architect.js";
+export function gallery(list, vault) { const P = { seed: 1, depth: 1, cells: new Map(), rooms: [], doors: [], stairs: [], opens: new Set(), parts: [{ id: 0, name: "Gallery", theme: vault ? "vault" : "hall" }], start: 0, goal: 0, path: [0], far: {}, show: [] }, N = 8;
+  for (let r = 0; r*N < list.length; r++) { const L = list.slice(r*N, r*N + N), q = { id: r, kind: "show", theme: vault ? "vault" : "hall", cells: [], w: L.length, d: 1, h: 1, i: 0, j: r*3, k: 0, turn: 0, part: 0 }; P.rooms.push(q); P.far[r] = 0; L.forEach((n, i) => { const c = { i, j: r*3, k: 0, r, f: 1 }; P.cells.set(key(i, r*3, 0), c); q.cells.push(c); const [name, how = ""] = n.split("@"); P.show.push({ name, how, i, j: r*3, r }); }); } return P; }

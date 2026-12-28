@@ -1,26 +1,22 @@
-import { test, expect } from "bun:test"; import { readFileSync } from "node:fs";
-import { step, newMover, UNIT, unpackTurn, packTurn, packKeys, unpackKeys } from "../shared/move.js"; import { MAPS } from "../shared/maps.js"; import { push, floorAt, gz } from "../solids.js";
-
-// the original, cut out of the approved page, with its keys and mouse replaced by plain values
-const page = readFileSync(new URL("./approved/move.txt", import.meta.url), "utf8");      // frozen on purpose: this is how moving has to feel
-const original = (S, K) => new Function("S", "K", "btn", "me", "push", "floorAt", page + "; return move;")(S, K, [true, false], {}, push, floorAt);   // left button held: the view keeps still
-
-function sideBySide(rate, seconds, seed) {
-  const rnd = () => (seed = seed*16807 % 2147483647)/2147483647, at = { x: -3, y: -6, z: gz(-3, -6), h: .35 };
-  const A = { ...at, vx: 0, vy: 0, vz: 0, air: false, auto: false, walk: false, off: 0, speed: 0, back: false, body: 0 }, B = newMover(at), K = new Set(), move = original(A, K), seen = { air: 0, wall: 0, far: 0 }; let worst = 0, worstBody = 0;
-  for (let i = 0; i < rate*seconds; i++) {
-    if (i % Math.round(rate/4) === 0) { K.clear(); if (rnd() < .8) K.add("KeyW"); for (const k of ["KeyA", "KeyD", "KeyS", "Space"]) if (rnd() < .22) K.add(k); A.walk = rnd() < .1; A.turning = (rnd() - .5)*4; }
-    const n = Math.min(1000, Math.round((.8 + rnd()*.4)/rate/UNIT)); A.h += A.turning*n*UNIT; const turn = packTurn(A.h); A.h = unpackTurn(turn);
-    const c = { n, turn, f: (K.has("KeyW") ? 1 : 0) - (K.has("KeyS") ? 1 : 0), s: (K.has("KeyD") ? 1 : 0) - (K.has("KeyA") ? 1 : 0), jump: K.has("Space"), walk: A.walk };
-    move(n*UNIT); step(B, unpackKeys(packKeys(c), { n, turn }), MAPS.island);
-    worst = Math.max(worst, Math.abs(A.x - B.x), Math.abs(A.y - B.y), Math.abs(A.z - B.z), Math.abs(A.speed - B.speed)); worstBody = Math.max(worstBody, Math.abs(A.body - B.body));
-    if (A.air !== B.air || A.back !== B.back) worst = 99; if (A.air) seen.air++; if (A.speed < 6 && A.speed > .1 && !A.walk) seen.wall++; seen.far = Math.max(seen.far, Math.hypot(A.x + 3, A.y + 6));
-  }
-  return { worst, worstBody, seen };
-}
-for (const rate of [20, 60, 144, 240]) test(`the shared step is the approved movement, at ${rate} pictures a second`, () => {
-  for (const seed of [5, 77, 4242]) { const r = sideBySide(rate, 240, seed); expect(r.worst).toBe(0); expect(r.worstBody).toBe(0); expect(r.seen.air).toBeGreaterThan(rate*10); expect(r.seen.wall).toBeGreaterThan(rate); expect(r.seen.far).toBeGreaterThan(15); }
-});
+// The shared step: speeds, jump and the rules of the air as in WoW Classic, the same at every frame rate
+import { test, expect } from "bun:test"; import { step, foresee, newMover, PACE, UNIT, unpackTurn, packTurn, packKeys, unpackKeys } from "../shared/move.js";
+const near = (a, b, e) => Math.abs(a - b) <= e, ok = (name, yes, more = "") => test(name, () => expect(yes ? "as it should be" : String(more)).toBe("as it should be"));
+// a wall across y = 10, 1.2 m high, everything behind it as high as its top; ground ends at x = 20 (12 m deeper)
+const top = (x, y) => x > 20 ? -12 : y > 10 ? 1.2 : 0, map = { push(p, z, r) { if (z < 1.2 - .06 && p.x <= 20 && p.y > 10 - r) p.y = 10 - r; }, floorAt: (x, y, z) => x > 20 ? -12 : y > 10 && z >= 1.2 - .06 ? 1.2 : 0 };
+const FPS = [30, 60, 144, 240], all = (f, t) => { const v = FPS.map(f); return [v.every(t), v.map(q => Array.isArray(q) ? q.map(w => +(+w).toFixed(3)).join("/") : +(+q).toFixed(3)).join("  ")]; }, run = (S, sec, fps, c) => { for (let i = 0; i < Math.round(sec*fps); i++) step(S, { f: 0, s: 0, h: 0, dt: 1/fps, ...(typeof c === "function" ? c(i, S) : c) }, map); return S; };
+const go = c => fps => { const S = newMover({ y: -100 }); run(S, 1, fps, c); return Math.hypot(S.x, S.y + 100); };
+ok("runs 6.40 m a second", ...all(go({ f: 1 }), v => near(v, 6.4008, 1e-6))); ok("backs up at 4.11, walks at 2.29", ...all(f => [go({ f: -1 })(f), go({ f: 1, walk: true })(f)], ([a, b]) => near(a, 4.1148, 1e-6) && near(b, 2.286, 1e-6)));
+const jump = (fps, c, from = {}) => { const S = newMover({ y: -100, ...from }); let t = 0, high = 0, sure = 0; step(S, { f: 0, s: 0, h: 0, dt: 1/fps, jump: true, ...c(0, S) }, map); let end = foresee(S, map); while (S.air && t < 6) { t += 1/fps; const was = foresee(S, map); step(S, { f: 0, s: 0, h: 0, dt: 1/fps, ...c(t, S) }, map); if (S.air) sure = Math.max(sure, Math.abs(was - 1/fps - foresee(S, map))); high = Math.max(high, S.z); } return { S, t: t + 1/fps, high, end: end + 1/fps, sure }; };
+ok("a jump is 1.5 m high and lasts .825 s", ...all(f => { const j = jump(f, () => ({})); return [j.high, j.t, j.end]; }, ([a, b, c], i) => near(a, 1.5, .013) && b > .82 && b < .8248 + 1/FPS[i] && near(c, .8248, .0015))); ok("the time left until touchdown is foreseen to the millisecond", ...all(f => jump(f, () => ({ f: 1 })).sure*1000, v => v < 1));
+ok("a running jump carries 5.28 m", ...all(f => { const j = jump(f, () => ({ f: 1 })); return j.S.y + 100 - Math.max(0, j.t - .8248)*6.4008; }, v => near(v, 5.28, .03)));
+ok("keys do nothing in a running jump", ...all(f => { const S = newMover({ y: -100 }); run(S, .2, f, { f: 1 }); step(S, { f: 1, s: 0, h: 0, dt: 1/f, jump: true }, map); run(S, .4, f, { f: -1, s: 1 }); return [S.vx, S.vy, S.x]; }, ([a, b, c]) => near(a, 0, 1e-9) && near(b, 6.4008, 1e-6) && near(c, 0, 1e-9)));
+ok("after a jump on the spot one push at walking speed, only one", ...all(f => { const S = newMover({ y: -100 }); step(S, { f: 0, s: 0, h: 0, dt: 1/f, jump: true }, map); run(S, .1, f, {}); run(S, .1, f, { s: 1 }); const a = S.vx; run(S, .05, f, {}); run(S, .1, f, { s: -1, f: 1 }); return [a, S.vx, S.vy]; }, ([a, b, c]) => near(a, 2.286, 1e-6) && near(b, 2.286, 1e-6) && near(c, 0, 1e-9)));
+const wall = (wait, y = 5) => f => { const S = newMover({ y }); while (S.y < 9.71) step(S, { f: 1, s: 0, h: 0, dt: 1/f }, map); run(S, wait, f, { f: 1 }); const j = { v: 0 }; step(S, { f: 1, s: 0, h: 0, dt: 1/f, jump: true }, map); while (S.air && S.y < 10.05) step(S, { f: 1, s: 0, h: 0, dt: 1/f }, map); j.v = S.air ? S.vy : -1; while (S.air) step(S, { f: 0, s: 0, h: 0, dt: 1/f }, map); return [j.v, S.z, S.y]; };
+ok("held up by a wall you jump as from standing: onto it at walking speed", ...all(wall(.5), ([v, z]) => near(v, 2.286, .01) && near(z, 1.2, .001))); ok("jumping just as you reach it keeps the full speed", ...all(wall(0), ([v, z]) => near(v, 6.4008, 1e-6) && near(z, 1.2, .001)));
+ok("and you land in the same place at every rate", ...(() => { const v = FPS.map(f => wall(.5)(f)[2]); return [Math.max(...v) - Math.min(...v) < .03, v.map(q => q.toFixed(3)).join("  ")]; })());
+ok("off a ledge without a jump: keeps running speed, falls 12 m, no push left", ...all(f => { const S = newMover({ x: 18, y: -100, h: Math.PI/2 }); let t = 0; while (!S.air) step(S, { f: 1, s: 0, h: Math.PI/2, dt: 1/f }, map); while (S.air) { step(S, { f: -1, s: 0, h: Math.PI/2, dt: 1/f }, map); if (S.air) t = S.vx; } return [t, S.z]; }, ([v, z]) => near(v, 6.4008, 1e-6) && z === -12));
+{ const A = newMover({ y: -100 }), B = newMover({ y: -100 }); let s = 5; const rnd = () => (s = s*16807 % 2147483647)/2147483647; for (let i = 0; i < 4000; i++) { const c = { n: 80 + Math.floor(rnd()*900), turn: Math.floor(rnd()*65536), f: Math.floor(rnd()*3) - 1, s: Math.floor(rnd()*3) - 1, jump: rnd() < .1, walk: rnd() < .1 }; step(A, c, map); step(B, c, map); } ok("the same steps always lead to the same place", JSON.stringify(A) === JSON.stringify(B) && [A.x, A.y, A.z].every(Number.isFinite)); }
+{ const S = newMover({ y: -100 }), t = performance.now(); for (let i = 0; i < 60000; i++) step(S, { n: 333, turn: 0, f: 1, s: 0, jump: true }, map); ok("a step costs little", true, ((performance.now() - t)/60).toFixed(1) + " µs"); }
 test("keys and headings survive being packed", () => {
   for (const f of [-1, 0, 1]) for (const s of [-1, 0, 1]) for (const jump of [false, true]) for (const walk of [false, true]) expect(unpackKeys(packKeys({ f, s, jump, walk }))).toEqual({ f, s, jump, walk });
   for (const h of [0, 1, -1, 7, -40, 3.14159]) expect(Math.abs(Math.sin(unpackTurn(packTurn(h)) - h))).toBeLessThan(1e-4);

@@ -1,5 +1,5 @@
 // Plays the sounds in public/s_*.wav (made by tools/sounds.py). Nothing plays before the first click or key press: browsers don't allow it.
-const SETS = ["swing_sword", "swing_axe", "swing_mace", "swing_fists", "hit_sword", "hit_axe", "hit_mace", "hit_fists", "heavy", "parry"], ONE = ["fall", "pick", "draw", "no", "fallen", "level", "coins", "take", "open", "learn", "flare", "brace", "relic", "bleed", "burn"];
+const SETS = ["swing_sword", "swing_axe", "swing_mace", "swing_fists", "hit_sword", "hit_axe", "hit_mace", "hit_fists", "heavy", "parry"], ONE = ["fall", "pick", "draw", "no", "fallen", "level", "coins", "take", "open", "learn", "flare", "brace", "relic", "bleed", "burn", "rise", "souls"];
 export function sounds(volume) {
   let ctx, out, level = volume; const buf = {}, last = {}, ear = { x: 0, y: 0, h: 0 };
   const wake = () => { if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; } ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = level; const soft = ctx.createDynamicsCompressor(); soft.threshold.value = -10; soft.ratio.value = 5; out.connect(soft).connect(ctx.destination);

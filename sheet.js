@@ -17,9 +17,9 @@ export function sheet({ root, id = "sheet", scene, crowd, ground, models = { swo
     name.textContent = o.name; w.setAttribute("aria-label", o.name); level.textContent = `Level ${o.level}`;
     for (const s in slots) { const b = slots[s], i = o.gear?.[s], l = lookOf(s), full = !!(i || l); b.replaceChildren(); b.classList.toggle("full", full); b.classList.toggle("bare", !full); b.setAttribute("aria-label", i ? `${NAMES[s]}: ${title(i)}` : l ? `${NAMES[s]}: ${l.name}` : `${NAMES[s]}: empty`); b.style.setProperty("--tint", i ? TINT[i.grade] : "#9a9b9c"); const im = new Image(); im.alt = ""; im.src = i ? picture(i) : l ? art(l) : `/ic_empty_${s}.png`; im.addEventListener("error", () => { if (im.src.includes("/ic_empty_")) im.remove(); else { im.className = "soon"; im.src = `/ic_empty_${s}.png`; } }); b.append(im); }
     sums.hidden = !o.sums?.length; sums.replaceChildren(...(o.sums ?? []).map(([k, v]) => { const d = el("div"); d.append(el("dt", "", k), el("dd", "", v)); return d; }));
-    const r = [Math.round(230*Math.min(2, devicePixelRatio || 1)*1.3), Math.round(364*Math.min(2, devicePixelRatio || 1)*1.3)]; fig.show({ who: o.who, sex: o.sex, wear: o.wear, hold: o.weapon && o.weapon !== "fists" ? models[o.weapon] : null }, ...r);
+    const r = [Math.round(230*Math.min(2, devicePixelRatio || 1)*1.3), Math.round(364*Math.min(2, devicePixelRatio || 1)*1.3)]; fig.show({ who: o.who, sex: o.sex, wear: o.wear, hold: o.weapon && o.weapon !== "fists" ? models[o.weapon] : null, shield: o.shield ?? null }, ...r);
   }
   return self;
 }
 // what the numbers under the figure say, from what the rules added up (sum in growth.js)
-export const numbers = (me, arms) => { const s = me.st, a = s.arms ?? arms, hit = n => Math.round(n*s.times + s.might); return [["Health", s.max], ["Damage", `${hit(a.min)} to ${hit(a.max)}`], ["Heavy blows", `${Math.round(s.crit*100)} in 100`], ...(s.ward ? [["Blows hurt less", s.ward]] : [])]; };
+export const numbers = (me, arms) => { const s = me.st, a = s.arms ?? arms, hit = n => Math.round(n*s.times + s.might); return [["Health", s.max], ["Damage", `${hit(a.min)} to ${hit(a.max)}`], ["Heavy blows", `${Math.round(s.crit*100)} in 100`], ...(s.ward ? [["Blows hurt less", s.ward]] : []), ...(s.block ? [["Softened", `${Math.round(s.block*100)} in 100`]] : [])]; };

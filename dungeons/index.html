@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gloamwick: the dungeon</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1017;overflow:hidden;font:15px/1.5 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#cdd3d6}canvas{display:block;width:100vw;height:100vh;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0b1017;transition:opacity .6s}#load.off{opacity:0;pointer-events:none}
+.p{position:fixed;background:rgba(11,16,23,.62);border:1px solid rgba(160,178,190,.18);padding:10px 14px;border-radius:3px}#help{left:14px;bottom:14px}#gear{right:14px;top:216px;width:232px}#gear span{display:block;margin-bottom:6px}#gear button{width:100%;margin:4px 0 6px;padding:6px;font:inherit;color:#e2b878;background:rgba(160,178,190,.10);border:1px solid rgba(160,178,190,.25);border-radius:3px;cursor:pointer;display:block;width:100%;text-align:left;margin:4px 0;padding:5px 8px;font-size:14px;color:#8d9aa5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gear button.on{color:#e2b878}#gear i{display:inline-block;width:56px;font-style:normal;color:#8d9aa5}#help b{display:inline-block;min-width:148px;font-weight:400;color:#e2b878}
+#set{right:14px;top:14px;width:232px}#set label{display:flex;justify-content:space-between;margin-top:4px}#set input{width:100%;margin:2px 0 6px;accent-color:#d99a4e}#set button{width:100%;margin:4px 0 6px;padding:6px;font:inherit;color:#e2b878;background:rgba(160,178,190,.10);border:1px solid rgba(160,178,190,.25);border-radius:3px;cursor:pointer}#set button:hover{background:rgba(160,178,190,.2)}#fps{color:#8996a0}body.clean .p,body.clean #say{display:none}
+#gear,#set{display:none}#dun{right:14px;top:14px;width:240px}#dun label{display:flex;justify-content:space-between}#dun input{width:100%;margin:4px 0 8px;accent-color:#d99a4e}#dun button{width:100%;padding:8px;font:inherit;color:#e2b878;background:rgba(160,178,190,.10);border:1px solid rgba(160,178,190,.25);border-radius:3px;cursor:pointer}#dun button:hover{background:rgba(160,178,190,.2)}#num{margin-top:8px;font-size:13px;color:#8d9aa5}
+#say{position:fixed;left:50%;top:20%;transform:translateX(-50%);opacity:0;transition:opacity .5s;pointer-events:none;font-size:20px;color:#e8d3a4;text-shadow:0 2px 6px #000,0 0 2px #000;text-align:center;white-space:nowrap}#say.on{opacity:1}#say.zone{font-size:38px;color:#f0c987}
+#health{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);width:clamp(128px,18vw,200px);box-sizing:border-box;pointer-events:none;border:1px solid #aa8659;box-shadow:0 1px 5px #090606,inset 0 0 3px #24170c;background:linear-gradient(180deg,#ffffff1c,#00000030),linear-gradient(90deg,#a12f26 var(--hp),#1d1313 var(--hp));color:#fff1cf;text-shadow:0 1px 2px #300;font:bold 12px/17px Georgia,serif;text-align:center;border-radius:3px}
+#burn{position:fixed;inset:0;background:radial-gradient(ellipse,#ad251000 48%,#b63116a8 100%);opacity:0;transition:opacity .45s;pointer-events:none}#burn.on{opacity:1;transition:none}
+body.clean #health,body.clean #burn{display:none}
+#map{position:fixed;left:14vw;top:10vh;width:72vw;height:78vh;background:rgba(9,13,19,.90);border:1px solid rgba(160,178,190,.25);border-radius:4px;display:none}#map.on{display:block}#map.on{z-index:4;background:rgba(9,13,19,.96)}
+body:has(#map.on) :is(#help,#say,#dun){visibility:hidden}
+#dun .place-row{align-items:center;margin-bottom:8px;gap:12px}
+#place{flex:1;min-width:0;font:inherit;color:#f1d39c;background:#171e26;border:1px solid #6c604c;border-radius:3px;padding:4px 6px;cursor:pointer}
+#place:focus-visible{outline:2px solid #d99a4e;outline-offset:2px}
+#num{display:flex;justify-content:space-between;gap:6px;align-items:baseline;color:#bcc4c9}
+#num span:last-child{white-space:nowrap}
+body:has(#depth-controls[hidden]) #say.zone{width:max-content}
+@media (min-width:1180px){
+  body:has(#depth-controls[hidden]) #dun{width:278px}
+}
+@media (min-width:951px){
+  body:has(#depth-controls[hidden]) #say.zone{max-width:calc(100vw - 600px);white-space:normal}
+}
+@media (max-width:950px){
+  body:has(#depth-controls[hidden]) #say.zone{left:calc(50% - 135px);max-width:calc(100vw - 320px);font-size:clamp(18px,4vw,32px);line-height:1.2;white-space:normal}
+}
+@media (max-width:540px){
+  body:has(#depth-controls[hidden]) #say.zone{left:50%;top:150px;max-width:95vw}
+}
+</style></head><body><canvas id="c" tabindex="0"></canvas>
+<div class="p" id="set"><label for="moon">Moonlight <span id="moonv"></span></label><input id="moon" type="range" min="0.5" max="3" step="0.05"><label for="crowd">People around <span id="crowdv"></span></label><input id="crowd" type="range" min="0" max="250" step="1"><button id="swap" type="button">Switch man and woman</button><div id="fps"></div></div>
+<div class="p" id="gear"><span>Try things on</span><div id="rack"></div></div>
+<div class="p" id="dun">
+<label for="place" class="place-row">Place<select id="place">
+<option value="">By depth</option>
+<option value="crypt">Stone crypt (1–5)</option>
+<option value="cellar">Brewer’s cellars (5–10)</option>
+<option value="mine">Copper mine (10–15)</option>
+<option value="barrow">Burial mound (15–20)</option>
+</select></label>
+<div id="depth-controls"><label for="depth">Depth <span id="depthv"></span></label><input id="depth" type="range" min="1" max="14" step="1"></div><button id="fresh" type="button">New dungeon</button><div id="num"><span id="current-place"></span><span id="current-seed"></span></div></div><div id="say"></div><div id="burn"></div><div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden></div><canvas id="map"></canvas>
+<div class="p" id="help"><b>W S</b>forward and back<br><b>A D</b>sidestep<br><b>Right mouse, drag</b>turn yourself<br><b>Left mouse, drag</b>look around<br><b>Mouse wheel</b>zoom<br><b>Space</b>jump<br><b>M</b>map<br><b>H</b>hide this box<span id="pace" hidden></span></div>
+<div id="load"><span id="msg">Lighting the torches…</span></div><script type="module" src="/main.js"></script></body></html>

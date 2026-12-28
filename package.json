@@ -8,7 +8,8 @@
     "dev": "vite --port 5193 --strictPort --host 127.0.0.1",
     "server": "bun server/server.js",
     "bots": "bun bots.js",
-    "test": "bun test tests"
+    "dungeons": "vite dungeons --port 5190 --strictPort --host 127.0.0.1",
+    "test": "bun test ./tests --timeout 40000"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",

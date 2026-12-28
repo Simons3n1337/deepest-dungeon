@@ -1,0 +1,10 @@
+// node levelpic.mjs   a new level, seen by the one who gets it and by somebody beside them (port 5307): pictures for looking at
+import { chromium } from "playwright-core"; import { spawn } from "node:child_process";
+const PAGE = process.env.PAGE ?? 5193, PORT = "5307", OUT = new URL("work/", import.meta.url).pathname, wait = ms => new Promise(r => setTimeout(r, ms)); const srv = spawn("bun", ["server/server.js"], { env: { ...process.env, PORT, CHEAT: "1" }, stdio: ["ignore", "ignore", "inherit"] }); await wait(400);
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true, args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] }), errs = [], open = async name => { const p = await (await b.newContext({ viewport: { width: 1440, height: 810 } })).newPage(); p.on("pageerror", e => errs.push(e.stack.slice(0, 300))); await p.goto(`http://127.0.0.1:${PAGE}/?port=${PORT}&name=${name}`); await p.waitForFunction("window.__ready", null, { timeout: 40000 }); return p; };
+try {
+  const [A, B] = await Promise.all([open("Rowan"), open("Old Tom")]), id = await A.evaluate(() => window.__t.net.id); await A.keyboard.down("KeyW"); await wait(700); await A.keyboard.up("KeyW"); await wait(500);
+  await B.evaluate(id => { const { G, S } = window.__t, u = G.F.units.get(id); S.h = Math.atan2(u.x - S.x, u.y - S.y) + .3; S.dist = 6; }, id); await A.evaluate(() => { const { S } = window.__t; S.h += 2.6; }); await wait(800);
+  await A.evaluate(() => window.__t.net.say({ type: "cheat", level: 2 })); const t = Date.now(); for (const at of [1900, 2700, 3600]) { await wait(Math.max(0, at - (Date.now() - t))); await Promise.all([A.screenshot({ path: OUT + `level_own_${at}.png` }), B.screenshot({ path: OUT + `level_other_${at}.png` })]); }
+  console.log("wave", JSON.stringify(await A.evaluate(() => window.__t.G.wave)), "level", await B.evaluate(id => window.__t.G.F.units.get(id).level, id), errs.length ? "PAGE ERRORS " + errs[0] : "no page errors");
+} catch (e) { console.log("FAIL", e.stack.slice(0, 500)); } finally { srv.kill(); await b.close(); }

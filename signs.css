@@ -1,0 +1,6 @@
+/* the name of a place as you come to it, below the red line of warnings */
+#sign{position:fixed;top:19%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;font-family:var(--read);text-shadow:var(--edge),0 0 18px rgba(0,0,0,.75);z-index:1}
+#sign b{display:block;font-size:calc(38px*var(--k,1));line-height:1.1;font-weight:700;color:var(--gold)}#sign span{display:block;margin-top:2px;font-size:calc(19px*var(--k,1));font-weight:700;color:#e9e4d6;font-variant-numeric:lining-nums}
+#sign .easy{color:#a8a59c}#sign .fair{color:#e9e4d6}#sign .hard{color:#ff9a3d}#sign .deadly{color:#ff4a38}
+#sign.on{animation:sign 5s ease both}@keyframes sign{0%{opacity:0}12%{opacity:1}72%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#sign.on{animation:sign 5s step-end both}}

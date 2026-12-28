@@ -1,7 +1,7 @@
 /* Only where things are; how they look is in skin.css */
-#talk{position:fixed;left:14px;bottom:14px;width:min(400px,calc(50vw/var(--k,1) - 350px));min-width:250px;transform:scale(var(--k,1));transform-origin:0 100%;font-family:var(--t-font);font-size:16px;line-height:1.35;color:var(--t-ink);pointer-events:none;z-index:1}
+#talk{position:fixed;left:16px;bottom:12px;width:min(430px,calc(50vw/var(--k,1) - 316px));min-width:250px;transform:scale(var(--k,1));transform-origin:0 100%;font-family:var(--t-font);font-size:15.5px;line-height:1.34;color:var(--t-ink);pointer-events:none;z-index:1}
 #lines{max-height:210px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;overflow-wrap:anywhere;text-shadow:var(--t-shade)}#lines p{margin:2px 0 0;transition:opacity 1.2s}#lines p.old{opacity:0}#talk.open #lines{pointer-events:auto;overflow-y:auto;display:block;scrollbar-width:thin;scrollbar-color:var(--t-line) transparent}#talk.open #lines p{opacity:1;transition:none}
-#lines b{font-weight:700}#lines .all{color:var(--t-gold)}#lines .from,#lines .to{color:var(--t-whisper)}#lines .group{color:var(--t-group)}#lines .note{color:var(--t-dim)}
+#lines b{font-weight:700}#lines .all{color:var(--t-gold)}#lines .from,#lines .to{color:var(--t-whisper)}#lines .group{color:var(--t-group)}#lines .note{color:#ffe45c}
 #lines b[data-name]{pointer-events:auto;cursor:pointer}#lines b[data-name]:hover{text-decoration:underline}#talk:not(.open) #lines p.old b{pointer-events:none}
 #say{width:100%;margin-top:8px;pointer-events:auto}#say[hidden]{display:none}
 .speech{position:fixed;left:0;top:0;max-width:calc(240px*var(--k,1));padding:4px 11px 5px;font-size:calc(16px*var(--k,1));line-height:1.28;text-align:center;overflow-wrap:anywhere;pointer-events:none;will-change:transform}.speech[hidden]{display:none}

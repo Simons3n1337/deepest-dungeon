@@ -23,11 +23,11 @@ export function people({ net, G, chat, party, scene, crowd, ground, sex, back })
   document.addEventListener("contextmenu", e => { const n = e.target.closest?.("[data-name]"); if (n) { e.preventDefault(); open(n.dataset.name, e.clientX, e.clientY); } });
   G.H.onFace = (u, x, y) => { if (u.team === "player") open(u.name, x, y); };      // the portraits of the new look
   // ---- what somebody wears: your own window (key C) and the one of others are the same
-  const now = u => [u.wears, u.weapon, u.level, u.name, u.sex].join("|"), S = sheet({ root: document.getElementById("hud"), scene, crowd, ground, tip: G.H.P.tip, back, onSound: n => G.snd.play(n), onUnequip: s => F.unequip(F.me, s) }), shut = () => { shown = null; return S.close(); };
+  const now = u => [u.wears, u.weapon, u.shield, u.level, u.name, u.sex].join("|"), S = sheet({ root: document.getElementById("hud"), scene, crowd, ground, tip: G.H.P.tip, back, onSound: n => G.snd.play(n), onUnequip: s => F.unequip(F.me, s) }), shut = () => { shown = null; return S.close(); };
   function ask(u) { asked = time; seen = now(u); net.say({ type: "inspect", id: u.id }); }
   function inspect(u) { if (!here(u)) return; shown = u; ask(u); }
-  const own = () => S.show({ who: "me", mine: true, name: F.me.name, level: F.me.level, sex: sex(), weapon: F.me.weapon, gear: F.me.gear, wear: unpack(F.me.wears, looks), sums: numbers(F.me, WEAPONS[F.me.weapon]) }), me = () => { if (S.who?.mine) return void shut(); shown = null; own(); };
-  net.on.inspected = m => { const u = shown; if (!u || u.id !== m.id) return; asked = 0; S.show({ who: u.id, name: u.name, level: u.level, sex: u.sex, weapon: u.weapon, gear: m.gear, wear: unpack(u.wears, looks) }); };
+  const own = () => S.show({ who: "me", mine: true, name: F.me.name, level: F.me.level, sex: sex(), weapon: F.me.weapon, shield: F.me.shield, gear: F.me.gear, wear: unpack(F.me.wears, looks), sums: numbers(F.me, WEAPONS[F.me.weapon]) }), me = () => { if (S.who?.mine) return void shut(); shown = null; own(); };
+  net.on.inspected = m => { const u = shown; if (!u || u.id !== m.id) return; asked = 0; S.show({ who: u.id, name: u.name, level: u.level, sex: u.sex, weapon: u.weapon, shield: u.shield, gear: m.gear, wear: unpack(u.wears, looks) }); };
   return { open, inspect, me, hide, shut, menu, sheet: S, close: () => { const a = hide(); return a || shut(); }, get shown() { return shown; },
     draw(dt) { time += dt; S.step(dt); if (S.who?.mine && time - fresh > .2) { fresh = time; own(); } if (!shown) return; if (!here(shown) || far(shown) > REACH + 3) return void shut(); if (now(shown) !== seen || (asked && time - asked > 1)) ask(shown); } };      // changed clothes, or no answer: ask again
 }

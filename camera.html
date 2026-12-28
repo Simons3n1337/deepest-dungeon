@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gloamwick · Camera distance</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./views/comparison.css">
+</head>
+<body>
+<main>
+  <header>
+    <div><small>Gloamwick &nbsp;/&nbsp; Movement 05</small><h1>Camera distance</h1></div>
+    <div class="actions">
+      <button id="swap">Switch character</button>
+      <a href="/">Play Step 5 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <div class="row routes">
+    <nav id="routes" aria-label="Choose a route"></nav>
+    <output id="facts">6.4 m/s &nbsp;·&nbsp; 54° vertical field of view</output>
+  </div>
+  <section id="stage" aria-label="Camera views of the same movement">
+    <div id="panels"></div>
+    <div id="loading" role="status">Loading the island…</div>
+  </section>
+  <div class="row playback">
+    <button id="play" title="Play or pause (Space)">Pause</button>
+    <button id="restart" title="Start again" aria-label="Start again">↺</button>
+    <div class="bar">
+      <input id="scrub" aria-label="Time in the replay" type="range" min="0" max="4.6" step=".001" value="0">
+      <i aria-hidden="true" id="mark"></i>
+    </div>
+    <output id="time">0.00 s</output>
+    <select aria-label="Playback speed" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select>
+  </div>
+  <div class="row settings">
+    <div class="actions">
+      <div id="choices" role="group" aria-label="Preview distance">
+        <button id="all" type="button" aria-pressed="true">All three</button>
+        <button data-zoom="0" aria-pressed="false">5.6 m</button>
+        <button data-zoom="1" aria-pressed="false">9 m</button>
+        <button data-zoom="2" aria-pressed="false">13.7 m</button>
+      </div>
+      <button id="frame">Show key frame</button>
+    </div>
+    <div class="actions">
+      <span id="saved" role="status"></span>
+      <button id="use" hidden>Save and play ↗</button>
+    </div>
+  </div>
+  <p id="note">Watch the lanterns go by. Each view covers the same 29.44 m in 4.6 seconds.</p>
+  <footer>
+    <span>Previewing a distance leaves your zoom unchanged. In game, use the wheel or Escape → Settings.</span>
+    <span>1 / 2 / 3 choose a distance &nbsp;·&nbsp; Space pauses &nbsp;·&nbsp; ← → step</span>
+  </footer>
+</main>
+<iframe id="island" aria-hidden="true" title="Island renderer" tabindex="-1" src="/?bench&amp;crowd=0&amp;at=-68,136,0&amp;sex=f"></iframe>
+<script type="module" src="./views/comparison.js"></script>
+</body></html>

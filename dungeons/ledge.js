@@ -1,0 +1,37 @@
+// What one can see from above needs a top, and what has a top can be stood on.
+// Over an arcade, over the heads of pillars and along the edge of a gallery lies one ledge: flat stones on top, a cornice all round it that steps forward over every pillar.
+// This file only works out where: for every open cell a drawing of 5 by 5 fields. build.js makes the boxes from it, mason.js lays the stones. Fields never overlap, so no two stones lie in one plane.
+const C = 6, E = .50, W = 1.0, CUT = [-3, -3 + E, -3 + W, 3 - W, 3 - E, 3], FACE = 2.62;      // E = how far a ledge stands out over an arcade, W = over the head of a pillar
+const V = { n: [0, 1], e: [1, 0], s: [0, -1], w: [-1, 0] }, OPP = { n: "s", s: "n", e: "w", w: "e" }, SIDES = ["n", "e", "s", "w"];
+/** edges = where a floor ends in the open, arches = bows from pillar to pillar, posts = pillars and half pillars. Returns [{ c, z, tops: [{ x0, y0, x1, y1, home, head }], lines: [{ d, off, a, b, turn, bare }], unders: [{ x0, y0, x1, y1, dz, home }], sides: where a ledge or a floor ends in this cell }]
+ *  tops in metres; a line runs along t = (-dy, dx) of its side d at the distance off, a < b counted along t, turn = +1 outer corner, -1 inner corner; bare = no arch below, so it brings its own course of stones, and unders close that from below */
+export function ledges({ cells, cell, edges, arches, posts }) {
+  const id = (...a) => a.join(), bow = new Set(), rim = new Map(), head = new Map(), known = new Map(), out = [];
+  for (const g of arches) bow.add(id(Math.round(g.x), Math.round(g.y), Math.round(g.z/C) + 1));
+  for (const e of edges) if (!e.low && !e.stair) rim.set(id(e.c.i, e.c.j, e.c.k, e.d), e);
+  for (const p of posts) if ((p.free || p.wall) && p.kind !== "pier") head.set(id(p.x, p.y, p.k), p);
+  const open = c => !!c && c.f === 0 && !c.arms && !c.ramp, over = (c, s) => bow.has(id(c.i*C + V[s][0]*3, c.j*C + V[s][1]*3, c.k)), beside = (c, s) => cell(c.i + V[s][0], c.j + V[s][1], c.k);
+  const edge = (c, s) => { const n = beside(c, s); return n && rim.get(id(n.i, n.j, n.k, OPP[s])); };
+  /** how far the ledge on this side of an open cell stands out. 0 = the floor just ends there, null = a wall or more open air */
+  const deep = (c, s) => over(c, s) ? E : edge(c, s)?.out ?? null;
+  /** the head of a pillar that ends below this cell, and is not behind its wall */
+  const crowned = (c, sx, sy) => { const x = c.i*C + 3*sx, y = c.j*C + 3*sy, p = head.get(id(x, y, c.k - 1)); if (!p || head.has(id(x, y, c.k))) return false; if (p.wall) return -(sx*V[p.wall][0] + sy*V[p.wall][1]) < 0; return p.r === c.r || p.wide; };
+  const cover = c => { const key = id(c.i, c.j, c.k); if (known.has(key)) return known.get(key); const F = Array.from({ length: 5 }, () => [0, 0, 0, 0, 0]), D = {}; for (const s of SIDES) D[s] = deep(c, s); for (let a = 0; a < 5; a++) { for (const s of SIDES) if (D[s]) { const v = over(c, s) ? 1 : 4, p = s === "n" ? [a, 4] : s === "s" ? [a, 0] : s === "e" ? [4, a] : [0, a]; if (F[p[0]][p[1]] !== 1) F[p[0]][p[1]] = v; } }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const ix = sx > 0 ? 4 : 0, iy = sy > 0 ? 4 : 0; if (crowned(c, sx, sy)) for (const a of [ix, ix - sx]) for (const b of [iy, iy - sy]) F[a][b] = 2; else { const p = cell(c.i + sx, c.j, c.k), q = cell(c.i, c.j + sy, c.k), sp = sy > 0 ? "n" : "s", sq = sx > 0 ? "e" : "w"; if (open(p) && open(q) && deep(p, sp) && deep(q, sq)) F[ix][iy] ||= over(p, sp) || over(q, sq) ? 1 : 4; } }
+    const r = { F, D }; known.set(key, r); return r; };
+  /** what lies in a field, also beyond the border of the cell: 1 ledge on an arcade, 4 ledge without one, 2 head of a pillar, 3 floor, 0 air, -1 wall */
+  const field = (c, a, b) => { const sx = a < 0 ? -1 : a > 4 ? 1 : 0, sy = b < 0 ? -1 : b > 4 ? 1 : 0; if (!sx && !sy) return cover(c).F[a][b]; const n = cell(c.i + sx, c.j + sy, c.k); if (open(n)) return cover(n).F[a - 5*sx][b - 5*sy]; if (sx && sy) return n && (n.f === 1 || n.f === 2) && SIDES.some(s => rim.has(id(n.i, n.j, n.k, s))) ? 3 : -1; return edge(c, sx > 0 ? "e" : sx ? "w" : sy > 0 ? "n" : "s") ? 3 : -1; };
+  for (const c of cells) { if (!open(c)) continue; const { F, D } = cover(c), x = c.i*C, y = c.j*C, z = c.k*C, tops = [], lines = [], unders = [], left = F.map(r => r.slice());
+    // the stones on top: a square over a quarter of every pillar head, long ones between
+    const top = (a0, a1, b0, b1, home) => { for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) left[a][b] = 0; const wall = (a, b) => field(c, a, b) === -1; tops.push({ x0: x + (a0 === 0 && wall(-1, b0) ? -FACE - .03 : CUT[a0]), x1: x + (a1 === 4 && wall(5, b0) ? FACE + .03 : CUT[a1 + 1]), y0: y + (b0 === 0 && wall(a0, -1) ? -FACE - .03 : CUT[b0]), y1: y + (b1 === 4 && wall(a0, 5) ? FACE + .03 : CUT[b1 + 1]), home, head: F[a0][b0] === 2 }); if (F[a0][b0] === 4) { const { x0, y0, x1, y1 } = tops[tops.length - 1]; unders.push({ x0, y0, x1, y1, dz: x1 - x0 > y1 - y0 ? 0 : .006, home: { i: home.i, j: home.j, k: c.k - 1 } }); } };
+    for (const a of [0, 3]) for (const b of [0, 3]) if ([0, 1].every(m => [0, 1].every(n => left[a + m][b + n] === 2))) top(a, a + 1, b, b + 1, c);
+    for (const s of SIDES) { if (!D[s]) continue; const flat = s === "n" || s === "s", row = s === "n" || s === "e" ? 4 : 0, get = m => flat ? left[m][row] : left[row][m]; for (let m = 0; m < 5; m++) { if (!get(m)) continue; let e = m; while (e < 4 && get(e + 1)) e++; const home = over(c, s) && !edge(c, s) ? c : beside(c, s); flat ? top(m, e, row, row, home) : top(row, row, m, e, home); m = e; } }
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) if (left[a][b]) top(a, a, b, b, c);
+    // the cornice: wherever a field of air touches a ledge or a floor
+    for (const d of SIDES) { const [nx, ny] = V[d], tx = -ny, ty = nx, flat = nx === 0;      // d = where the cornice looks to, t = the way along it
+      for (let row = 0; row < 5; row++) { const spot = m => flat ? [m, row] : [row, m], air = m => { const [a, b] = spot(m); return field(c, a, b) === 0; }, back = m => { const [a, b] = spot(m); return field(c, a - nx, b - ny); }, has = m => m >= 0 && m < 5 && air(m) && back(m) > 0;
+        for (let m = 0; m < 5; m++) { if (!has(m)) continue; let e = m; while (has(e + 1)) e++; const end = (m, w) => { const [a, b] = spot(m + w), o = field(c, a, b); if (o === -1) return 0; if (o > 0) return -1; const s = field(c, a - nx, b - ny); return s === 0 ? 1 : 0; }, ends = [end(m, -1), end(e, 1)], way = flat ? tx : ty, off = (flat ? y*ny : x*nx) + (ny + nx > 0 ? CUT[row] : -CUT[row + 1]), p = (flat ? x : y) + CUT[m], q = (flat ? x : y) + CUT[e + 1], heads = back(m) === 2 || back(e) === 2, s = OPP[d];
+          lines.push({ d, off, a: way > 0 ? p : -q, b: way > 0 ? q : -p, turn: way > 0 ? ends : [ends[1], ends[0]], bare: !heads && (back(m) === 4 || back(m) === 3 && !!edge(c, s) && !over(c, s)) }); m = e; } } }
+    for (const s of SIDES) { const e = edge(c, s); if (!e || over(c, s)) continue; const [dx, dy] = V[s], a = 3*(dx + dy), b = 3.3*(dx + dy), flat = !dx, lo = Math.min(a, b), hi = Math.max(a, b); unders.push({ x0: x + (flat ? -3 : lo), x1: x + (flat ? 3 : hi), y0: y + (flat ? lo : -3), y1: y + (flat ? hi : 3), dz: flat ? 0 : .006, home: { i: e.c.i, j: e.c.j, k: c.k - 1 } }); }      // a hand's breadth under the floor itself
+    if (tops.length || lines.length) out.push({ c, z, tops, lines, unders, sides: SIDES.filter(s => D[s] !== null) }); }
+  return out; }
