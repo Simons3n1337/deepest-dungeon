@@ -1,4 +1,4 @@
-# Gloamwick
+# Deepest Dungeon
 
 A browser MMORPG on an island where it is always dusk. Everybody carries a light; the ruins on the hill are the way down.
 
@@ -16,7 +16,7 @@ Early days. There is one island with a village, trees and enemies for levels 1 t
 In the dungeons (one player, no server needed):
 - Crypts, cellars, a mine and a burial mound for the first 20 levels, each with its own layout and light, several floors deep
 - A great stronghold for later levels, built stone by stone from a number
-- Spiders, rats, beetles and skeletons that notice you, run after you and go home again
+- Spiders, rats, beetles, bats and skeletons that notice you, come after you and go home again
 
 ## Run it
 You need [Bun](https://bun.sh) and a graphics card.

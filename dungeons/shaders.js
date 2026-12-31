@@ -404,7 +404,13 @@ ${moltenGLSL}
 #endif
 #if !defined(UPLIT) && !defined(LEAFY)
 #if defined(CLOTH) || defined(SHEETS)      // SHEETS: a creature with cloth that is one sheet, seen from both sides
-  float inside = step(dot(n, fn), -.06); if (inside > .5) { n = -n; under = .34; }                    // the inside of a sleeve or a skirt: lining, in the dark
+  float inside = step(dot(n, fn), -.06); if (inside > .5) { n = -n;
+#ifdef THIN
+    under = .90;      // the underside of a wing
+#else
+    under = .34;
+#endif
+  }                    // the inside of a sleeve or a skirt: lining, in the dark
   { float k = dot(n, fn); if (k < .12) n = normalize(n + fn*(.12 - k)); }
 #elif defined(SKINNED) && !defined(ALPHA)
   { float k = dot(n, fn); if (k < .12) n = normalize(n + fn*(.12 - k)); }   // skin rolled over at a joint is lit like the skin beside it, never as if it faced away
@@ -413,8 +419,14 @@ ${moltenGLSL}
 #endif
 #endif
   vec3 alb = vec3(.5), base; vec3 refl = vec3(0.);
+#ifdef THIN      // skin so thin that a lamp behind it shines through: the picture's alpha is 1/2 there, 0 where it gives light of its own
+  float skinThin=0.;
+#endif
 #ifdef TEX
   vec4 tx = texture2D(tAlb, U); alb = lin(tx.rgb);
+#ifdef THIN
+  skinThin=clamp(2.-2.*tx.a,0.,1.)*step(.47,tx.a);
+#endif
 #ifdef ALPHA
   float al = tx.a*(1. + max(0., log2(max(length(dFdx(U*ASIZE)), length(dFdy(U*ASIZE)))))*GROW); al = (al - ALPHA)/max(fwidth(al), 1e-3) + .5; if (al < .05) discard;
 #endif
@@ -687,6 +699,9 @@ ${moltenGLSL}
   }
 #endif
     soft += c*mix(s,spill,.65)*(.5 + .5*dot(n, q)/d)/(d2 + 2.5);
+#ifdef THIN
+    L += c*s*skinThin*max(0.,-dot(n,q)/d)*vec3(1.16,.70,.44)*.50/(d2*PI);
+#endif
     float w = max(dot(n, q)/d, 0.); if (w <= 0.) continue;
 #ifndef FLATLIT
     if (no == shNo.x) s *= mix(1., cubeSh(tLan, wp - A.xyz, a, .03), shK.x); else if (no == shNo.y) s *= mix(1., cubeSh(tPly, wp - A.xyz, a, .03), shK.y);
@@ -722,6 +737,9 @@ ${moltenGLSL}
 #endif
     float wrapLight=.076+.049*max(0.,fn.y);
     L+=oil*strength*(diffuse+wrapLight)*(.32+.68*smoothstep(-.4,.15,facing));
+#ifdef THIN
+    L+=oil*strength*skinThin*max(0.,-dot(n,l))*vec3(1.18,.70,.43)*.66;
+#endif
 #ifdef SHINE
     vec3 highlight=oil*strength*max(0.,dot(n,l));
 #ifdef SHINEALL
@@ -842,7 +860,11 @@ ${moltenGLSL}
   { float m = max(col.r, max(col.g, col.b)); if (m > .42) col *= (.42 + (m - .42)/(1. + (m - .42)*1.1))/m; }      // right beside a flame: bright, never burnt out
 #endif
 #ifdef MOBGLOW
+#ifdef THIN
+  col += alb*MOBGLOW*max(0.,1. - 2.*texture2D(tAlb, U).a);
+#else
   col += alb*MOBGLOW*(1. - texture2D(tAlb, U).a);      // an animal's eyes and embers: the picture's alpha says where
+#endif
 #endif
 #ifdef EMBER
   col = alb*emit*(.45 + 1.1*vn(vec3(P.xz*.35, time*.12))*vn(vec3(P.xz*1.4, time*.3)));

@@ -1,4 +1,4 @@
-# Helping with Gloamwick
+# Helping with Deepest Dungeon
 
 Good to have you here. This page tells you how to start, what fits the game and how your work gets in.
 

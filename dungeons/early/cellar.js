@@ -9,7 +9,7 @@ function works({ H, B, pic, add }, { bagAt, R, W, lantern, mouths }) { const W2 
     for (const [v, e] of [[a + .15, 1], [-b - .15, -1]]) { const [x, y] = at(v, -.04); place(obb(x, y, Math.atan2(m.nx, -m.ny), .22, .20, m.z + h0, m.z - .3)); } }
   };
   /** a lantern on a rod from the vault */
-  const hang = (x, y, z, k = 8) => { k *= 1.6; z += .12; const top = H.roof(x, y); W.log(bagAt(x, y), [x, y, top + .1], [x, y, z], .014, { n: 5, cap: "", bend: 0 }); lantern(x, y, z, k); };
+  const hang = (x, y, z, k = 8) => { k *= 1.6; z += .12; (H.low ??= []).push([x, y, .2]); const top = H.roof(x, y); W.log(bagAt(x, y), [x, y, top + .1], [x, y, z], .014, { n: 5, cap: "", bend: 0 }); lantern(x, y, z, k); };
   const wall = (k, q, side, u, more = 1) => { const p = q.poly.map(e => e[0]), r = q.poly.map(e => e[1]), x0 = Math.min(...p), x1 = Math.max(...p), y0 = Math.min(...r), y1 = Math.max(...r), g = .07; return add(k, q, ...{ n: [u, y1 - g, 0], s: [u, y0 + g, Math.PI], w: [x0 + g, u, W2], e: [x1 - g, u, -W2] }[side], more); };
   return { arches, hang, wall }; }
 export function dress(F) { const { H, B, pic, add, lamp, beams } = F, Y = yard({ ...F, off: .10 }), { bagAt, R, W, room, way, lantern, heap, mouths, set, free, tub } = Y, { arches, hang, wall } = works(F, Y);

@@ -16,6 +16,10 @@ export const VERSIONS = {
   mossy: { name: "Mossy sleeper", body: "skeleton", pic: "skeleton_mossy.webp", size: 1.02, walk: .85, run: 5.8, wears: ["sword", "fist", "band", "skirt"] },
   mound: { name: "Mound guard", body: "skeleton", pic: "skeleton_mound.webp", size: 1.12, walk: .95, run: 6, wears: ["sword", "fist", "band", "linen", "skirt", "helm"] },
   burnt: { name: "Burnt sleeper", body: "skeleton", pic: "skeleton_burnt.webp", size: 1.06, walk: .95, run: 6.3, wears: ["sword", "fist", "skirt"] },
+  // with parts of their own
+  mason: { name: "Walled-in mason", body: "skeleton", pic: "skeleton_mason.webp", size: 1.02, walk: .80, run: 5.6, wears: ["club", "fist", "apron"] },
+  miner: { name: "Lost digger", body: "skeleton", pic: "skeleton_miner.webp", size: .98, walk: .85, run: 5.9, wears: ["pick", "fist", "cap", "skirt"] },
+  frozen: { name: "Frozen sleeper", body: "skeleton", pic: "skeleton_frozen.webp", size: 1.09, walk: .85, run: 5.9, wears: ["sword", "fist", "skirt", "ice"], shine: ".05" },
   // kept for mid game, maybe (its files: work/keep_skull)
   // skull: { name: "Skull spider", body: "spider_skull", pic: "spider_skull.webp", size: .68, ab: 1, thick: .76, jaw: .76, walk: 1.0, run: 4.6 },
   // the rat (moves: scurry.js)
@@ -34,4 +38,12 @@ export const VERSIONS = {
   buggold: { name: "Gold beetle", body: "beetle", pic: "beetle_gold.webp", size: 1.28, walk: .68, run: 3.9, shine: ".06" },
   bugfrost: { name: "Frost beetle", body: "beetle", pic: "beetle_frost.webp", size: 1.34, walk: .72, run: 4.1, shine: ".04" },
   bugember: { name: "Ember beetle", body: "beetle", pic: "beetle_ember.webp", size: 1.40, walk: .72, run: 4.2, shine: ".03" },
+  // the bat (moves: flutter.js). fly = metres above the floor
+  cryptbat: { name: "Crypt bat", body: "bat", pic: "bat_crypt.webp", size: 1.06, fly: 1.22, walk: 1.5, run: 5.8 },
+  // the same bat for the other dungeons, weakest first. bulk = flesh of a bone, thicker, longer or thinner: x, y, z
+  batcellar: { name: "Cellar bat", body: "bat", pic: "bat_cellar.webp", size: 1.16, fly: 1.24, walk: 1.5, run: 5.7, bulk: { chest: [1.10, 1, 1], hips: [1.08, 1, 1], ear_r: [.92, .80, 1], ear_l: [.92, .80, 1] } },
+  batcopper: { name: "Copper bat", body: "bat", pic: "bat_copper.webp", size: 1.24, fly: 1.28, walk: 1.55, run: 5.9, bulk: { ear_r: [1.10, 1.24, 1], ear_l: [1.10, 1.24, 1] } },
+  batmound: { name: "Mound bat", body: "bat", pic: "bat_mound.webp", size: 1.46, fly: 1.38, walk: 1.6, run: 6.0, bulk: { chest: [1.10, 1, 1] } },
+  batfrost: { name: "Frost bat", body: "bat", pic: "bat_frost.webp", size: 1.38, fly: 1.35, walk: 1.6, run: 6.1, bulk: { chest: [1.07, 1, 1], ear_r: [.96, .78, 1], ear_l: [.96, .78, 1] } },
+  batember: { name: "Ember bat", body: "bat", pic: "bat_ember.webp", size: 1.50, fly: 1.42, walk: 1.65, run: 6.2 },
 };

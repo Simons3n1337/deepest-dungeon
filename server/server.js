@@ -33,4 +33,4 @@ let next = clock(); (function loop() {
   const a = clock(); try { world.step(a); } catch (e) { console.error("step:", e.stack); } took.push((clock() - a)*1000); if (took.length > 200) took.shift(); if (a - sent.last > 1) { sent.rate = sent.bytes/(a - sent.last); sent.bytes = 0; sent.last = a; }
   next += TICK; if (next < clock() - .5) next = clock(); setTimeout(loop, Math.max(0, (next - clock())*1000)); })();
 for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { world.keep([...world.players.values()]); store.close(); process.exit(0); });      // nothing is lost when the server is restarted
-console.log(`Gloamwick server on http://${server.hostname}:${server.port}`);
+console.log(`Deepest Dungeon server on http://${server.hostname}:${server.port}`);
