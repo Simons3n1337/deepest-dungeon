@@ -1,6 +1,6 @@
 // The fighting rules, and nothing about how it looks: no drawing, no sound, no browser. A server can run this file as it is.
 // Blender-style coordinates (x right, y away). Heading h points along (sin h, cos h).
-import { push, blocked, gz } from "./solids.js"; import { SKILLS, NODES, KINDS, TOP as PEAK, BAG, WORN, PLACES, need, worth, find, load, known, asleep, onShield, barred, lost, colours, carry, place, special, vowed } from "./growth.js"; import { powers, View, CAST, ROOM, fresh } from "./powers.js";
+import { push, blocked, gz } from "./solids.js"; import { SKILLS, NODES, KINDS, TOP as PEAK, BAG, WORN, PLACES, need, worth, find, hoard, load, known, asleep, onShield, barred, lost, colours, carry, place, special, vowed } from "./growth.js"; import { powers, View, CAST, ROOM, fresh } from "./powers.js";
 
 // lands = when the blow of that move arrives, seconds after it starts (from the animation bench)
 // The rhythm (up, hang there, a fast cut, through) is in the moves themselves; a heavier weapon only takes longer to get up. TOP = the end of the hang, LANDS = when the blade arrives
@@ -26,6 +26,7 @@ export const RULES = {
   above: { miss: .02, most: .4, harm: .04, steep: 3, more: 3 },   // for every level they are above you: so much more of what you strike misses, and so much harder they hit. Every level beyond the third (steep) counts as much as four (more: three on top)
   wary: .5, wariest: 14, least: 3, asleep: 110,   // for every level they are above you they notice you from so much further away, up to .., at least from ..; with nobody that near they do nothing at all
   calm: 5, tick: 2, heal: .06,            // for players without skills: this long after the last blow they start to heal, every tick, this part of their health. Everybody else: powers.js
+  chest: 2.8,                             // so near one has to stand to open a chest
   linger: 60, aid: 30, guard: 10, busy: .5, breath: 1.2,       // a body with something on it lies this long; so far you can help a friend; so far a Keeper stands in for one; so long an ability keeps your hands busy; so long after one ability before the next
   corpse: 14, sink: 2.5, away: 12,        // a body lies, sinks, and its owner is back after this long
 };
@@ -43,7 +44,7 @@ const byHarm = (f, harm) => { const all = [...harm.values()].reduce((a, n) => a 
 export class Fight {
   // One Fight is one place. alone: one player is there from the start and is called me (the test page). A server passes alone: false and calls add and remove
   // map: { push, blocked, gz } of that place, the test island if left out. Everybody has a number: players bring theirs (1 to 59999), enemies and folk count from firstId
-  constructor({ rnd = Math.random, start = { x: 0, y: 0, h: 0 }, foes = [], folk = [], alone = true, map = { push, blocked, gz }, firstId = 60000, saved, grows = false, keepUp = false, luck = rnd, share = byHarm, friends = () => [], away = RULES.away } = {}) {
+  constructor({ rnd = Math.random, start = { x: 0, y: 0, h: 0 }, foes = [], folk = [], chests = [], alone = true, map = { push, blocked, gz }, firstId = 60000, saved, grows = false, keepUp = false, luck = rnd, share = byHarm, friends = () => [], away = RULES.away } = {}) {
     // friends(player): the others of their group who are here. foes: { x, y, weapon, level, .. }; stroll: how far one wanders from its spot (0 = stands there, looking towards face); patrol: [[x, y], ..] = walks from point to point instead; away: s until it is back
     // grows: players have levels, skills and things, enemies leave something behind (growth.js). luck: the dice for that, if they should be others than rnd. share(enemy, harm) says who is rewarded: harm = Map of player and damage done, answer = [[player, part of the experience 0..1]]. keepUp: enemies who come back are about as strong as the players
     this.grows = grows; this.away = away; this.keepUp = keepUp; this.luck = luck; this.share = share; this.friends = friends;
@@ -52,6 +53,7 @@ export class Fight {
     this.me = alone ? this.add({ name: "You", saved }) : null;
     this.foes = foes.map(f => unit("foe", { hate: new Map(), hp: 42, max: 42, might: .58, pace: 1.1 + rnd()*.15, aggro: 7.5, state: "home", wait: 1 + rnd()*4, sx: f.x, sy: f.y, h: rnd()*6.28, sink: 0, gone: false, ...f })); for (const f of this.foes) { f.first = f.level ?? 1; if (f.level) this.raise(f, f.level); }
     this.folk = []; for (const f of folk) this.addFolk(f);
+    this.chests = chests.map((c, no) => ({ level: 1, ...c, id: "c" + no, no, chest: true, name: "Chest", open: false, loot: new Map(), got: new Map() }));      // loot: what still lies in it for whom; got: the same by the key of the player, so that nobody finds something twice
   }
   raise(f, level) { const was = f.level ?? 1; f.level = level; if (level === 1 && was === 1) return; const k = level - 1; f.max = Math.round(42*(1 + .38*k + .03*k*k)); f.hp = f.max; f.might = .58*(1 + .28*k); }   // an enemy of this level. An even fight costs a fifth to a third of your health at every level (tests/life.test.js, work/tune.mjs)
   enter(u) { if (this.units.has(u.id)) throw new Error("number already in use: " + u.id); this.units.set(u.id, u); return u; }
@@ -61,7 +63,7 @@ export class Fight {
   add(u = {}) { const { id, saved, ...rest } = u, p = this.unit("player", { hp: 80, max: 80, ...this.start, quiet: 99, tick: 0, ...rest, ...(id == null ? {} : { id }), weapon: Object.hasOwn(WEAPONS, u.weapon) ? u.weapon : "fists" }); if (this.grows) { Object.assign(p, load(saved), { own: fresh(), shell: 0, fires: [], snare: null, views: new Map() }); p.pw = powers(p, this.sight(p)); const { hp, max } = p; this.refresh(p); if (u.max) Object.assign(p, { hp, max }); else p.hp = p.max; } this.players.push(p); return p; }
   refresh(u) { u.pw.refresh(); u.panes = colours(u); u.weapon = u.gear.main?.kind ?? "fists"; u.shield = u.gear.off?.kind ?? null; }   // after anything worn or learned has changed
   addFolk(u) { const f = this.unit("folk", { hp: 50, max: 50, ...u }); this.folk.push(f); return f; }   // peaceful people: can be picked, not attacked
-  remove(v) { const u = this.player(v); if (!u) return false; this.units.delete(u.id); this.players = this.players.filter(p => p !== u); this.flying = this.flying.filter(b => b.by !== u && b.to !== u); this.plans = this.plans.filter(q => q.u !== u); this.events = this.events.filter(e => e.who !== u && e.by !== u && e.to !== u); this.forget(u); for (const f of this.foes) { f.loot?.delete(u); if (f.hunter === u) f.hunter = null; } for (const p of this.players) if (p.target === u) this.target(p, null); return true; }
+  remove(v) { const u = this.player(v); if (!u) return false; this.units.delete(u.id); this.players = this.players.filter(p => p !== u); this.flying = this.flying.filter(b => b.by !== u && b.to !== u); this.plans = this.plans.filter(q => q.u !== u); this.events = this.events.filter(e => e.type === "open" || e.who !== u && e.by !== u && e.to !== u); this.forget(u); for (const f of this.foes) { f.loot?.delete(u); if (f.hunter === u) f.hunter = null; } for (const c of this.chests) c.loot.delete(u); for (const p of this.players) if (p.target === u) this.target(p, null); return true; }
   say(type, o) { if ("hp" in o) o.hp = Math.ceil(o.hp); const e = { type, ...o, ...(this.ago > .001 ? { ago: +this.ago.toFixed(3) } : {}) }; this.events.push(e); return e; }          // ago: it happened so long before the step that tells it
   note(who, text) { let n = this.noted.get(who); if (!n) this.noted.set(who, n = {}); if ((n[text] ?? -9) < this.time - 1.6) { n[text] = this.time; this.say("note", { who, text }); } }   // only that player gets to read it
   alive(u) { return !!u && u.hp > 0 && !u.gone; }
@@ -248,16 +250,27 @@ export class Fight {
   reward(f) {                               // everybody who did harm gets their share of the experience, and their own things
     const harm = new Map([...f.hate].filter(([p, n]) => n > 0 && p.learned && this.players.includes(p) && this.alive(p))), list = this.share(f, harm).filter(([p]) => p.learned && this.players.includes(p) && this.alive(p)), level = f.level ?? 1; f.loot = new Map(); f.stay = RULES.corpse;
     for (const [p, part] of list) {
-      const found = least => { const i = find(level, this.luck, least); return p.learned.has("nose") && i.grade < 3 && this.luck() < 1/3 ? find(level, this.luck, i.grade + 1) : i; }, things = []; if (this.luck() < .6 || !p.kills) things.push(found(p.kills ? 0 : 2)); if (this.luck() < .08) things.push(found(0)); p.kills++;      // your very first kill always has something fine on it
+      const found = this.found(p, level), things = []; if (this.luck() < .6 || !p.kills) things.push(found(p.kills ? 0 : 2)); if (this.luck() < .08) things.push(found(0)); p.kills++;      // your very first kill always has something fine on it
       f.loot.set(p, { coins: Math.round((1 + Math.floor(this.luck()*(3 + 2*level)))*p.st.purse), things }); f.stay = RULES.linger; this.say("drop", { who: f, to: p }); this.gain(p, Math.max(1, Math.round(worth(level, p.level)*part)));
     }
   }
-  loot(u, f) { u = this.player(u); f = this.find(f); if (!u || !this.alive(u) || !f?.loot?.has(u) || f.gone) return null; if (far(u, f) > 3.4) { this.note(u, "Too far away."); return null; } return f.loot.get(u); }
+  /** the dice for one thing that this player finds */
+  found(p, level) { return least => { const i = find(level, this.luck, least); return p.learned.has("nose") && i.grade < 3 && this.luck() < 1/3 ? find(level, this.luck, i.grade + 1) : i; }; }
+  /** a chest opens once and stays open; everybody who reaches into it finds their own things. Not while somebody is after you */
+  open(u, no) {
+    if (!(u = this.player(u)) || !u.learned || !this.alive(u)) return false; const c = Number.isInteger(no) ? this.chests[no] : null, n = text => { this.note(u, text); return false; }; if (!c) return false;
+    if (far(u, c) > RULES.chest || Math.abs((u.z ?? c.z ?? 0) - (c.z ?? 0)) > 1.6) return n("Too far away."); if (!this.sees(u, c)) return n("Something stands in the way."); if (this.engaged(u)) return n("Not in the middle of a fight.");
+    const who = u.player?.key ?? u; let pile = c.got.get(who); if (!pile) { pile = hoard(c.level, this.luck, this.found(u, c.level)); pile.coins = Math.round(pile.coins*u.st.purse); c.got.set(who, pile); }
+    if (!c.open) { c.open = true; this.say("open", { by: u, chest: no }); } if (!pile.coins && !pile.things.length) return n("It is empty."); c.loot.set(u, pile); return true;
+  }
+  /** a body or a chest */
+  holds(f) { return f?.chest ? f : typeof f === "string" ? this.chests[+f.slice(1)] ?? null : this.find(f); }
+  loot(u, f) { u = this.player(u); f = this.holds(f); if (!u || !this.alive(u) || !f?.loot?.has(u) || f.gone) return null; if (far(u, f) > 3.4) { this.note(u, "Too far away."); return null; } return f.loot.get(u); }
   grab(u, f, what) {                        // what = the number of the thing, "coins" or "all"
-    u = this.player(u); f = this.find(f); const pile = this.loot(u, f); if (!pile) return false; const all = what === "all", got = { coins: 0, things: [] };
+    u = this.player(u); f = this.holds(f); const pile = this.loot(u, f); if (!pile) return false; const all = what === "all", got = { coins: 0, things: [] };
     if ((all || what === "coins") && pile.coins) { got.coins = pile.coins; u.coins += pile.coins; pile.coins = 0; }
     for (const i of all ? pile.things.map((_, i) => i).reverse() : Number.isInteger(what) && pile.things[what] ? [what] : []) { if (u.bag.length >= BAG) { this.note(u, "Your bag is full."); break; } const [t] = pile.things.splice(i, 1); u.bag.push(t); got.things.push(t); }
-    if (!pile.coins && !pile.things.length) { f.loot.delete(u); if (!f.loot.size) f.stay = Math.max(RULES.corpse, f.t + 2.5); } if (got.coins || got.things.length) this.say("got", { to: u, ...got }); return true;
+    if (!pile.coins && !pile.things.length) { f.loot.delete(u); if (!f.loot.size && !f.chest) f.stay = Math.max(RULES.corpse, f.t + 2.5); } if (got.coins || got.things.length) this.say("got", { to: u, ...got }); return true;
   }
   equip(u, i) {
     if (!(u = this.player(u)) || !u.gear || !this.alive(u) || !Number.isInteger(i) || !u.bag[i]) return false; const t = u.bag[i], s = KINDS[t.kind].slot; if (s === "frame") { const free = Object.keys(NODES).find(k => NODES[k].kind === "frame" && u.learned.has(k) && !u.glass[k]); if (!free) { this.note(u, "Light one of the round frames of your window first."); return false; } return this.pane(u, free, i); } const slot = s !== "ring" ? s : !u.gear.ring1 ? "ring1" : !u.gear.ring2 ? "ring2" : "ring1", old = u.gear[slot];

@@ -60,6 +60,12 @@ export function writeTransform(M,n,e) {
     B.set([k,0,0,0, 0,0,-k,0, 0,k,0,0, e.x,e.z,-e.y,1],o);
     return;
   }
+  // tilted back about its own long side: the lid of a chest
+  if(e.tip) {
+    const u=Math.cos(e.tip), w=Math.sin(e.tip);
+    B.set([c*k,0,-s*k,0, -w*s*k,u*k,-w*c*k,0, u*s*k,w*k,u*c*k,0, e.x,e.z,-e.y,1],o);
+    return;
+  }
   B[o]=c*kx; B[o+1]=0; B[o+2]=-s*kx; B[o+3]=0;
   B[o+4]=0; B[o+5]=k*(e.sz??1); B[o+6]=0; B[o+7]=0;
   B[o+8]=s*ky; B[o+9]=0; B[o+10]=c*ky; B[o+11]=0;

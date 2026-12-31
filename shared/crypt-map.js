@@ -2,6 +2,8 @@
 // The way feet follow the floor is the one of the dungeon page: whole steps of 4 ms, stairs without lag, landings on whatever has a top.
 import { push, floorAt, blocked, stepSupport, followNave, using } from "../crypt/solids.js"; import { GRAVITY } from "./move.js";
 const R = .28, EDGE = .35;
+/** the middle of a chest on the floor. c: { x, y, z, a, s } as it stands on the plan, with its back to the wall */
+export const chestAt = ({ x, y, z, a, s = 1 }) => ({ x: x + Math.sin(a)*.38*s, y: y - Math.cos(a)*.38*s, z, h: Math.PI - a });
 export const nameOf = ({ place, seed, floor }) => `${place}:${seed}:${floor}`;
 /** where one stands after coming in: under the hole beside its ladder, looking the way on; further down at the top of the stairs. D: the plan of the floor */
 export function arrival(D, H, store) {

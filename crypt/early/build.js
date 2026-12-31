@@ -18,6 +18,7 @@ export async function build({ scene, Mesh, VertexData, RawTexture, RawTexture2DA
   // the upper boxes of a pile of crates (the same list as in the big dungeon)
   for (const k of ["crates", "crates2"]) for (const e of at[k] ?? []) for (const [x0, x1, y0, y1, top, base] of TOPS[k]) { const c = Math.cos(e.a), n = Math.sin(e.a), x = (x0 + x1)/2*e.s, y = (y0 + y1)/2*e.s; place(obb(e.x + x*c - y*n, e.y + x*n + y*c, e.a, (x1 - x0)*e.s/2, (y1 - y0)*e.s/2, e.z + top*e.s, e.z + base*e.s), { thin: true, low: true }); }
   H.chests = at.chest ?? [];      // dens.js puts a guard on the way to them
+  if (!bare && at.chest) { const { hinge } = kinds.chest_lid, turn = (c, v) => ({ x: c.x - Math.sin(c.a)*v*c.s, y: c.y + Math.cos(c.a)*v*c.s }); at.chest_lid = at.chest.map(c => ({ ...c, ...turn(c, hinge[1]), z: c.z + hinge[2]*c.s, tip: 0 })); at.chest_gold = at.chest.map(c => ({ ...c })); }      // the lid turns about its hinge (crypt/chests.js)
   if (bare) return { P, start: D.start, solids: S.solids, ms: Math.round(performance.now() - t0) };
   // which places lie next to each other. A place is drawn as soon as one can see it or anything up to two places away from it: the page thinks in squares of 6 m, too coarse for bent tunnels
   const next = H.places.map(p => H.places.filter(q => { if (q === p) return true; const [a, b] = p.room ? [q, p] : [p, q]; return a.pts ? walk(a).some(([x, y]) => b.raw(x, y) > -.3) : false; }).map(q => q.no)), near2 = next.map(L => [...new Set(L.flatMap(i => next[i]))]);

@@ -55,7 +55,7 @@ export const PLACES = {
       { id: "crawl", w: 2.9, h: 3.0, pts: [[12.4, 26, .8], [12.4, 28.5, .8], [12.4, 34, 0], [12.4, 37, 0]] },
       { id: "bend", w: 3.0, h: 3.0, pts: [[9.6, 41.6, 0], [6.6, 44.6, 0], [3.6, 45, 0]] } ],
     start: [0, -2.4, 1.6, 0] },
-  cellar: { levels: [5, 10], dim: .78, ringed: true, floors: { last: .25, halls: .5, exits: 3, loops: 6, loop: .85, slope: .3, shape: "box", pitch: 19, room: [4.3, 5.7], hall: [5.6, 6.3], way: [3.0, 3.0], wayH: 3.05, spring: 1.75, stair: [3.5, 3.1, 1.6], into: 1, side: 2.2, near: 1.7, moods: ["casks", "casks", "store", "pantry", "cooper"] }, called: "the cellars", name: "The Brewer's Cellars", sheet: "cellar", light: "quarter", wobble: 0, lean: 0, sharp: true, flat: true, fine: .25, tint: [1.32, 1.32, 1.30],
+  cellar: { levels: [6, 10], dim: .78, ringed: true, floors: { rooms: [13, 16], far: 7, chests: 2, last: .25, halls: .5, exits: 3, loops: 6, loop: .85, slope: .3, shape: "box", pitch: 19, room: [4.3, 5.7], hall: [5.6, 6.3], way: [3.0, 3.0], wayH: 3.05, spring: 1.75, stair: [3.5, 3.1, 1.6], into: 1, side: 2.2, near: 1.7, moods: ["casks", "casks", "store", "pantry", "cooper"] }, called: "the cellars", name: "The Brewer's Cellars", sheet: "cellar", light: "quarter", wobble: 0, lean: 0, sharp: true, flat: true, fine: .25, tint: [1.32, 1.32, 1.30],
     rooms: [
       { id: "foot", name: "The Barrel Slide", poly: [[-3.4, -3.4], [3.4, -3.4], [3.4, 3.4], [-3.4, 3.4]], z: 1.4, h: 4.3, spring: 3.25, dome: 2.4, wall: "plain" },
       { id: "hall", name: "The Long Cellar", poly: [[-6.2, 13], [6.2, 13], [6.2, 34], [-6.2, 34]], z: 0, h: 5.5, spring: 3.35, dome: 2.4, posts: [[-2.5, 17, .46], [2.5, 17, .46], [-2.5, 23.5, .46], [2.5, 23.5, .46], [-2.5, 30, .46], [2.5, 30, .46]] },

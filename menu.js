@@ -1,7 +1,8 @@
 // The menu on Escape: settings, keys, your character. What a control does is decided in main.js and here; how it looks: game.css.
 import "./ui/hud.css"; import "./ui/windows.css"; import "./game.css";
 const KEYS = [["Moving", [["W, S", "forward and back"], ["A, D", "sidestep"], ["Right mouse, drag", "turn yourself"], ["Left mouse, drag", "look around"], ["Both mouse buttons", "run forward"], ["Mouse wheel", "nearer or farther"], ["Space", "jump"], ["R", "keep running"], ["Z", "walk or run"]]],
-  ["Fighting", [["Left click", "choose someone"], ["Right click", "attack an enemy"], ["Tab", "next enemy"], ["1", "attack, or stop"], ["2 to 6", "abilities"], ["Q", "parry with a small shield, then strike back"], ["E", "special attack, if your weapon has one"], ["F", "search a body, then take everything"], ["C", "your character"], ["B", "bag"], ["N", "skills"], ["M", "map"]]],
+  ["Fighting", [["Left click", "choose someone"], ["Right click", "attack an enemy"], ["Tab", "next enemy"], ["1", "attack, or stop"], ["2 to 6", "abilities"], ["Q", "parry with a small shield, then strike back"], ["E", "special attack, if your weapon has one"], ["F", "search a body or open a chest, then take everything"], ["C", "your character"], ["B", "bag"], ["N", "skills"], ["M", "map"]]],
+  ["Your things", [["Click or right click", "wear, take off, pick up"], ["Drag out of the bag", "throw away"]]],
   ["Other players", [["Right click", "whisper, invite, look at their gear"], ["Click a name in the chat", "whisper to them"], ["Click the map", "show your group that spot"], ["Mouse wheel on the map", "nearer or farther"]]],
   ["Talking", [["Enter", "to those nearby"], ["/all words", "to everybody"], ["/w name words", "to one person"], ["/r words", "answer a whisper"], ["/p words", "to your group"]]],
   ["Groups", [["/invite name", "ask somebody to join"], ["/leave", "leave your group"], ["/lead name", "let somebody else lead"], ["/kick name", "put somebody out"]]]];

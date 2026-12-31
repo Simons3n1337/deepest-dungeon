@@ -8,6 +8,6 @@ export async function make({ place, seed, floor }) {
   globalThis.location ??= { search: "" }; console.log = () => {};
   try {
     using(blank()); const P = early(place, seed, new URLSearchParams({ floor })), D = P.D; await build({ plan: P, files, bare: true });
-    return { place, seed, floor, D: JSON.parse(JSON.stringify(D)), solids: SOLIDS.map(s => ({ ...s })), cells: [...CELLS], dens: JSON.parse(JSON.stringify(dens(P, { push, floorAt }).filter(d => d.made && d.version).map(({ with: _, ...d }) => d))) };
+    return { place, seed, floor, D: JSON.parse(JSON.stringify(D)), solids: SOLIDS.map(s => ({ ...s })), cells: [...CELLS], chests: P.H.chests.map(({ x, y, z, a, s }) => ({ x, y, z, a, s })), dens: JSON.parse(JSON.stringify(dens(P, { push, floorAt }).filter(d => d.made && d.version).map(({ with: _, ...d }) => d))) };
   } finally { console.log = log; }
 }

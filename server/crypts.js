@@ -1,12 +1,12 @@
 // The floors of the crypts for the server: asked for by number, built in a worker, handed out as a kind of place (see kinds.js).
-import { hollow } from "../crypt/early/shell.js"; import { blank, using, place as put, GRID } from "../crypt/solids.js"; import { arrival, cryptMap, nameOf } from "../shared/crypt-map.js"; import { creature } from "../shared/creatures.js"; import { MAPS } from "../shared/maps.js";
+import { hollow } from "../crypt/early/shell.js"; import { blank, using, place as put, GRID } from "../crypt/solids.js"; import { arrival, chestAt, cryptMap, nameOf } from "../shared/crypt-map.js"; import { depth } from "../shared/doors.js"; import { creature } from "../shared/creatures.js"; import { MAPS } from "../shared/maps.js";
 const READY = 3, LATE = 30000;      // ms one floor may take to build. Waiting for one's turn doesn't count
 /** what the worker made becomes a place one can walk in */
 export function settle(made) {
-  const { D, solids, cells, dens, ...is } = made, store = blank(), H = hollow(D); using(store);
+  const { D, solids, cells, dens, chests = [], ...is } = made, n = depth(is), store = blank(), H = hollow(D); using(store);
   for (const s of solids) put(s); for (const [k, c] of cells) store.CELLS.set(k, c);
   const name = nameOf(is), map = MAPS[name] = cryptMap({ H, store, start: arrival(D, H, store), named: D.up.stairs ? "the foot of the stairs" : "the foot of the ladder" });
-  const [x, y, z, h] = D.below; return { ...is, name, title: D.name, walls: solids.length, map, D, below: { x, y, z, h }, down: D.down, up: D.up, foes: dens.map(creature) };
+  const [x, y, z, h] = D.below; return { ...is, n, name, title: D.name, walls: solids.length, map, D, below: { x, y, z, h }, down: D.down, up: D.up, foes: dens.map(creature), chests: chests.map(c => ({ ...chestAt(c), level: n })) };
 }
 /** what somebody hears whose floor was never built because nobody waits for it any more */
 export const GONE = "nobody waits for it";

@@ -4,14 +4,14 @@ A browser MMORPG where it is always dusk. A stone gate stands in the meadows, tw
 
 ![The gate to the Old Crypts](docs/gate.jpg)
 
-Early days. There is an island with a village, trees and enemies for levels 1 to 30, and below it the first dungeon: five floors of crypts that are different every time you go in.
+Early days. There is an island with a village, trees and enemies for levels 1 to 30, and below it the first dungeon: ten floors, crypts and under them old cellars, that are different every time you go in.
 
 ## What works
 - Moving, jumping and fighting with other players, checked by the server 20 times a second
-- **The Old Crypts**: five floors joined by their stairs, for levels 1 to 5. Alone or with your group, a new layout on every visit. Skeletons, spiders, rats, beetles and bats sleep, wander, notice you and follow you round corners
+- **The Old Crypts and the Old Cellars**: ten floors joined by their stairs, for levels 1 to 10. Alone or with your group, a new layout on every visit. Skeletons, spiders, rats, beetles and bats sleep, wander, notice you and follow you round corners
 - Sword, axe, mace and shield. With a small shield you can turn a blow aside at the right moment and strike back
 - **One great window of glass** instead of a skill tree: 708 panes, two for every level, six ways to go and paths between them
-- Loot, coins, a bag and gear that everybody sees on you
+- Loot, coins, a bag and gear that everybody sees on you. Guarded chests on every floor: each of your group finds their own things in them
 - Groups of up to five, chat, whispers, maps that show your group
 - Recorded sounds for everything, footsteps on five kinds of ground included
 - Characters are saved

@@ -19,7 +19,7 @@ const WALLS = /^(wall|niche|door$|graves|gwall|gniche|gdoor|ggreat|gmid|gmdoor)/
 const eyeProps = new Set([
   'gsag','spikes','barrel','stool','mug','bucket','bottle','skull','bones',
   'candle','candles','urn1','urn2','ingots','anvil','trough','hay',
-  'chest','desk','cot','shield','spear','shackles','shields','banner','banner2',
+  'chest','chest_lid','desk','cot','shield','spear','shackles','shields','banner','banner2',
   'toolwall','arms','shelf','bookcase','bookcase2','lectern','coffin','coffin2','broken',
   'gfence','gfencea','gfenceb','gfencec','gfencel','gfences','gfencet','gfenceu',
   'gscreen','gscreenb','gbars','gfan'
