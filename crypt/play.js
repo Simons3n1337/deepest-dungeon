@@ -172,7 +172,7 @@ crowd.portrait = (mats, at) => { const P = [...at[0].asArray(), ...at[1].asArray
 // ---------------- the map of the floor ----------------
 // drawn with chalk, room by room as you walk (ui/chalk.js). What you have seen stays drawn as long as this window is open
 const W = G.H.W, plan = learn({ name: nameOf(HERE), rooms: PLAN.H.rooms.map(q => ({ name: q.name, start: !!q.start, goal: !!q.goal, poly: q.poly.map(v => [v[0], v[1]]) })), ways: PLAN.H.ways.map(w => ({ w: w.w, stairs: w.stairs ?? 0, pts: w.pts.map(v => [v[0], v[1]]) })) }), slate = "slate " + nameOf(HERE), know = { rooms: new Set(JSON.parse(mine(slate) ?? "[]")), ways: new Set(), here: -1, marks: [] };
-const mates = () => party.list.filter(o => o.id && G.F.units.has(o.id)).map(o => { const v = G.F.units.get(o.id); return { name: o.name, x: v.x, y: v.y, out: v.hp <= 0, panes: o.panes }; }), openMap = () => W.fillAtlas({ name: `${NAME}, floor ${HERE.floor}`, plan, know, at: { x: S.x, y: S.y, h: S.h }, friends: mates() }), showMap = on => { W.atlas.set(on); if (on) openMap(); };
+const mates = () => party.list.filter(o => o.id && G.F.units.has(o.id)).map(o => { const v = G.F.units.get(o.id); return { name: o.name, x: v.x, y: v.y, out: v.hp <= 0, panes: o.panes }; }), openMap = () => W.fillAtlas({ name: `${NAME}, floor ${HERE.floor}`, floor: `Floor ${HERE.floor} of ${DOORS.crypt.deep}`, plan, know, at: { x: S.x, y: S.y, h: S.h }, friends: mates() }), showMap = on => { W.atlas.set(on); if (on) openMap(); };
 G.H.atlas = () => showMap(!W.atlas.open); let mapped = 0, listed = "";
 function charts(dt) {
   const i = roomAt(plan, S.x, S.y); if (i >= 0 && i !== know.here) { know.here = i; if (!know.rooms.has(i)) { know.rooms.add(i); keep(slate, JSON.stringify([...know.rooms])); } }

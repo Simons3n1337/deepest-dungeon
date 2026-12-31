@@ -15,7 +15,7 @@ You need a machine with about 1 GB of free memory, [Bun](https://bun.sh) and a w
    | | |
    |---|---|
    | `PAGES` | the address of the page. Every other page is refused. Without it only pages on the same computer may connect |
-   | `DB` | the file with the characters. Keep copies of it |
+   | `DB` | the file with the characters. Keep copies of it: stop the server first, it then saves everybody, and copy the file together with any `-wal` and `-shm` beside it |
    | `MAX` | so many players at once |
    | `EACH` | so many connections from one address. The address is the one the web server passes on, so use it only behind one |
 

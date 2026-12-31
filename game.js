@@ -41,7 +41,7 @@ export function game({ scene, cam, canvas, crowd, me, S, folk = [], volume, F, U
   // ---- what the rules say happened, shown
   const blood = (v, from, size) => { const u = v.unit, dir = from ? Math.atan2(u.x - from.x, u.y - from.y) : Math.random()*6.28; fx.blood(u.x - (from ? Math.sin(dir)*.16 : 0), u.y - (from ? Math.cos(dir)*.16 : 0), v.z + (v.person.mid ?? 1.18), dir, size, v.person.ink); return dir; };
   const show = e => {
-    for (const k of ["who", "by", "to", "from"]) if (e[k] && !of(e[k])) return;   // somebody who has just left
+    for (const k of ["who", "by", "to", "from"]) if (e[k] && typeof e[k] !== "string" && !of(e[k])) return;   // somebody who has just left
     if (e.type === "note" && e.who === F.me) { H.note(e.text); snd.play("no", null, .7); }
     const mine_ = e.to === F.me, here = e.who ?? e.to;
     if (e.type === "xp" && mine_) { const b = last && time - last.t < .3 ? last : null, me_ = chest(of(F.me)); if (b) fx.soul(b.x, b.y, b.z, me_, 9); else for (let i = 0; i < 6; i++) { const a = i*1.047 + time; fx.soul(S.x + Math.sin(a)*2.6, S.y + Math.cos(a)*2.6, gz(S.x + Math.sin(a)*2.6, S.y + Math.cos(a)*2.6), me_, 2); } later(1.12, () => { H.tell(`${b?.name ? `${b.name} falls. ` : ""}You gain ${e.amount} experience.`, "xpl"); H.number(of(F.me), `+${e.amount}`, "xp"); if (flash.k < .3) Object.assign(flash, { x: S.x + Math.sin(S.h)*.6, y: S.y + Math.cos(S.h)*.6, z: S.z + 1.5, k: .34, slow: 1.1 }); }); }

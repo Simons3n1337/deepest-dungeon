@@ -68,7 +68,7 @@ export class Fight {
   engaged(u) { return this.foes.some(f => f.state === "fight" && f.hate.has(u)); }
 
   // ---- what a player can do. Safe with rubbish: people who aren't here, weapons that don't exist, numbers that aren't numbers
-  wield(u, weapon) { if (!(u = this.player(u)) || !Object.hasOwn(WEAPONS, weapon) || u.weapon === weapon) return; if (u.gear) { if (weapon === "fists") return this.unequip(u, "main"); const i = u.bag.findIndex(q => q.kind === weapon); if (i >= 0) this.equip(u, i); return; } u.weapon = weapon; if (u.attacking || this.engaged(u)) u.cd = WEAPONS[weapon].speed; }
+  wield(u, weapon) { if (!(u = this.player(u)) || !Object.hasOwn(WEAPONS, weapon) || u.weapon === weapon) return; if (u.gear) { if (weapon === "fists") return this.unequip(u, "main"); const i = u.bag.findIndex(q => q.kind === weapon); if (i >= 0) this.equip(u, i); return; } u.weapon = weapon; if (u.attacking || this.engaged(u)) u.cd = this.beat(u); }
   target(u, t) { if (!(u = this.player(u))) return; t = this.find(t); if (t?.gone) t = null; if (u.target === t) return; u.target = t; if (u.attacking && !(t && t.team === "foe" && this.alive(t))) u.attacking = false; }
   attack(u, on) {
     if (!(u = this.player(u))) return; if (!on || !this.alive(u)) { u.attacking = false; return; }
@@ -130,13 +130,15 @@ export class Fight {
   }
   stun(f, t) { if (!this.alive(f) || f.state === "back") return; f.daze = Math.max(f.daze ?? 0, t); f.cd = Math.max(f.cd, t + .25); f.speed = 0; this.flying = this.flying.filter(b => b.by !== f || b.at !== undefined); this.say("stumble", { who: f, again: this.comes(f) }); }      // whoever stands dazed doesn't finish the blow they had begun
   comes(u) { const L = WEAPONS[u.weapon].moves; return +(Math.max(0, u.cd) + L[u.n % L.length].lands).toFixed(2); }          // so many seconds until its next blow would land, if it can reach you by then. The page shows it coming over the enemy's head
+  /** seconds from one blow to the next: the weapon's, made shorter or longer by what a player has lit and used. Enemies are a little slower and never quite regular */
+  beat(u) { return WEAPONS[u.weapon].speed*(u.pw ? u.pw.pace() : u.pace ? u.pace*(.94 + this.rnd()*.12) : 1); }
   swing(u, dt) {                            // the weapon timer always runs down; a blow starts when it is empty and the target can be hit
     u.cd -= dt; const late = u.cd > -dt ? u.cd : 0; if (u.cd > 0) return; u.cd = Math.max(u.cd, -dt); if (u.free > 0 || u.daze > 0) return;
     const t = u.target; if (!u.attacking || !this.alive(u)) return; if (!this.alive(t)) { u.attacking = false; return; }
     if (gap(u, t) > RULES.reach) { if (u.team === "player") this.note(u, "Too far away."); return; }
     if (Math.abs(wrap(toward(u, t) - u.h)) > RULES.front) { if (u.team === "player") this.note(u, "You need to face your target."); return; }
     if (u.air) return;                      // no blow starts in the air
-    const w = WEAPONS[u.weapon]; const said = this.blow(u, t, w.moves[u.n++ % w.moves.length]); u.cd = w.speed*(u.pace ? u.pace*(.94 + this.rnd()*.12) : 1) + late; if (u.team === "foe") said.again = this.comes(u);   // enemies are a little slower and never quite regular
+    const w = WEAPONS[u.weapon]; const said = this.blow(u, t, w.moves[u.n++ % w.moves.length]); u.cd = this.beat(u) + late; if (u.team === "foe") said.again = this.comes(u);
   }
   // whoever could still parry sees the blow a little later than it happens here, and the key takes its time to arrive: the blow waits for that long (late, told by the server) before it counts
   awaited(u) { return u.late > 0 && this.canParry(u) && !(u.cool.parry > 0) ? Math.min(u.late, RULES.parry.late) : 0; }
@@ -166,7 +168,7 @@ export class Fight {
     const keeper = this.friends(u).filter(q => q.pw && this.alive(q) && q.learned.has("v_keeper") && gap(q, u) < RULES.guard).sort((a, b) => gap(a, u) - gap(b, u))[0], part = keeper ? .25*vowed(keeper, "v_keeper") : 0, m = by.team === "foe" ? this.view(u, by) : null;
     const r = u.pw.hurt(m, amount*(1 - part), { front: this.sees_(u, by), soft: kind === "block" }); this.say("land", { by, to: u, kind, amount: r.n, hp: Math.max(0, u.hp), ...(r.soft ? { soft: r.soft } : {}), ...(r.held ? { held: r.held } : {}), ...(skill ? { skill } : {}) }); this.felt(by, u, r.n);
     if (part) { const k = keeper.pw.carry(amount*part); this.say("tick", { by, to: keeper, kind: "kept", amount: k.n, hp: Math.max(0, keeper.hp) }); this.felt(by, keeper, 0); if (keeper.hp <= 0) this.fall(keeper, by); }
-    if (u.hp <= 0) this.fall(u, by); else if (u.pw.notYet()) this.say("wind", { who: u }); if (m && r.back >= .5 && this.alive(by)) this.lose(u, m, r.back, "thorns");
+    if (u.hp <= 0) this.fall(u, by); else if (u.pw.notYet()) this.say("wind", { who: u }); if (m && r.back >= .5 && u.hp > 0 && this.alive(by)) this.lose(u, m, r.back, "thorns");      // the blow that kills you is not thrown back
   }
   parried(to, by, skill) {                  // the blow does nothing, whoever struck it stumbles, and you may strike back
     const { stumble, open } = RULES.parry, up = this.alive(by); if (up) { to.open = open; to.openTo = by; } to.free = Math.min(to.free ?? 0, .45); to.pw?.parried(); this.say("land", { by, to, kind: "parry", amount: 0, hp: to.hp, ...(skill ? { skill } : {}) }); this.felt(by, to, 0);
@@ -175,7 +177,7 @@ export class Fight {
   hurt(to, amount) { to.hp = Math.max(0, to.hp - amount); return amount; }
   felt(by, to, amount) {
     if (to.team === "player") { to.quiet = 0; if (!this.alive(to.target) && this.alive(by)) this.target(to, by); }
-    else if (to.state === "fight") { to.hate.set(by, (to.hate.get(by) || 0) + amount); to.target = this.hated(to); }
+    else if (to.state === "fight") { if (this.alive(by)) to.hate.set(by, (to.hate.get(by) || 0) + amount); to.target = this.hated(to); }      // the dead are nobody's enemy, even if a wound of theirs still bleeds
   }
   fall(to, by) {
     to.attacking = false; to.speed = 0; const near = new Set(by?.pw ? [by] : []); if (to.team === "foe") { to.state = "dead"; to.t = 0; if (this.grows) { for (const p of this.players) if (p.views?.get(to)?.hurts || to.hate.get(p) > 0) near.add(p); this.reward(to); } to.hate.clear(); } to.next = null; to.hp = 0;
@@ -262,7 +264,7 @@ export class Fight {
     if (old) u.bag[i] = old; else u.bag.splice(i, 1); u.gear[slot] = t; return this.changed(u, slot);
   }
   unequip(u, slot) { if (!(u = this.player(u)) || !u.gear || !this.alive(u) || !WORN.includes(slot) || !u.gear[slot]) return false; if (u.bag.length >= BAG) { this.note(u, "Your bag is full."); return false; } u.bag.push(u.gear[slot]); u.gear[slot] = null; return this.changed(u, slot); }
-  changed(u, slot) { this.refresh(u); if (slot === "main") { u.next = null; if (u.weapon === "fists") u.brace = 0; u.pw && (u.own.on = null, u.own.row = 0); if (u.attacking || this.engaged(u)) u.cd = WEAPONS[u.weapon].speed; } if (slot === "off") { u.guard = null; u.open = 0; if (this.engaged(u)) u.cool.parry = Math.max(u.cool.parry ?? 0, 3); } this.say("worn", { who: u, weapon: u.weapon, shield: u.shield, hp: u.hp, max: u.max }); return true; }
+  changed(u, slot) { this.refresh(u); if (slot === "main") { u.next = null; if (u.weapon === "fists") u.brace = 0; u.pw && (u.own.on = null, u.own.row = 0); if (u.attacking || this.engaged(u)) u.cd = this.beat(u); } if (slot === "off") { u.guard = null; u.open = 0; if (this.engaged(u)) u.cool.parry = Math.max(u.cool.parry ?? 0, 3); } this.say("worn", { who: u, weapon: u.weapon, shield: u.shield, hp: u.hp, max: u.max }); return true; }
   discard(u, i) { if (!(u = this.player(u)) || !u.bag || !Number.isInteger(i) || !u.bag[i]) return false; u.bag.splice(i, 1); this.say("got", { to: u, coins: 0, things: [] }); return true; }
 
   // ---- enemies
@@ -270,6 +272,8 @@ export class Fight {
     if (f.state !== "home") return; f.state = "fight"; f.hate.set(who, 0); f.target = who; f.attacking = true; f.stuck = 0; f.cd = Math.max(f.cd, .5 + this.rnd()*.5); this.say("notice", { who: f });
     if (!alone) for (const o of this.foes) if (o !== f && o.state === "home" && o.aggro > 0 && far(f, o) < RULES.help) this.wake(o, who, true);
   }
+  /** from how far this enemy notices this player */
+  wary(f, p) { return Math.max(RULES.least, Math.min(RULES.wariest, (f.aggro + ((f.level ?? 1) - (p.level ?? 1))*RULES.wary)*(p.st?.noticed ?? 1))); }
   hated(f) { let best = null, top = -1; for (const [u, h] of f.hate) { const v = u === f.target ? h*1.1 + .1 : h; if (this.alive(u) && v > top) { top = v; best = u; } } return best; }   // whoever hurt it most; it only turns to somebody else who is clearly ahead
   forget(u) { for (const f of this.foes) if (f.hate.delete(u) && f.target === u) { f.target = this.hated(f); if (!f.target && f.state === "fight") this.giveUp(f); } }   // dead or gone
   giveUp(f) { for (const k of WANES) f[k] = 0; f.hunter = null; f.state = "back"; f.attacking = false; f.hate.clear(); f.target = null; f.hp = f.max; f.t = 0; }
@@ -290,7 +294,7 @@ export class Fight {
       const close = m.weapon === "fists" ? RULES.closeFists : RULES.close; f.still = Math.hypot(m.x - (f.mx ?? m.x), m.y - (f.my ?? m.y)) < .3*dt ? (f.still || 0) + dt : 0; f.mx = m.x; f.my = m.y; f.chase = d > (f.chase ? close : f.still > .35 ? close + .12 : RULES.close + .45);   // follows loosely while you move, steps in once you stand
       if (f.chase) { const k = 1 - close*.96/d; this.walk(f, f.x + (m.x - f.x)*k, f.y + (m.y - f.y)*k, RULES.run, dt); } else { this.turn(f, toward(f, m), dt, 8); f.stuck = gap(f, m) > RULES.reach ? (f.stuck || 0) + dt : 0; } return; }      // right below or above you and still out of reach: it gives up like one that can't get through
     if (f.state === "back") { f.t += dt; const left = this.walk(f, f.sx, f.sy, RULES.run, dt); if (f.t > 12) { f.x = f.sx; f.y = f.sy; } if (left < .1 || f.t > 12) { f.state = "home"; f.wait = 2; f.goal = null; f.stuck = 0; } return; }
-    if (f.aggro > 0) { let m = null, d = 1e9; for (const p of this.players) { const g = gap(f, p); if (g < d && this.alive(p) && g < Math.max(RULES.least, Math.min(RULES.wariest, (f.aggro + ((f.level ?? 1) - (p.level ?? 1))*RULES.wary)*(p.st?.noticed ?? 1))) && this.sees(f, p)) { m = p; d = g; } } if (m) return this.wake(f, m); }   // the nearest one it can see
+    if (f.aggro > 0) { let m = null, d = 1e9; for (const p of this.players) { const g = gap(f, p); if (g < d && this.alive(p) && g < this.wary(f, p) && this.sees(f, p)) { m = p; d = g; } } if (m) return this.wake(f, m); }   // the nearest one it can see
     if (f.patrol) { if ((f.wait -= dt) < 0) { const [x, y] = f.patrol[f.leg ??= 0]; if (this.walk(f, x, y, RULES.walk, dt) < .15 || f.stuck > 1.2) { f.leg = (f.leg + 1) % f.patrol.length; f.wait = 1 + this.rnd()*2; f.stuck = 0; } f.sx = f.x; f.sy = f.y; } return; }   // on its round; after a fight it goes back to where it was
     const wide = f.stroll ?? RULES.stroll; if (!wide) { if (f.face !== undefined) this.turn(f, f.face, dt, 3); return; }
     if (f.goal) { if (this.walk(f, ...f.goal, RULES.walk, dt) < .05 || f.stuck > .5) { f.goal = null; f.stuck = 0; f.wait = 2.5 + this.rnd()*5; } } else if ((f.wait -= dt) < 0) { const a = this.rnd()*6.283, r = wide*Math.sqrt(this.rnd()); f.goal = [f.sx + Math.sin(a)*r, f.sy + Math.cos(a)*r]; }

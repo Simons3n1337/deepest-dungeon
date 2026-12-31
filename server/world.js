@@ -3,10 +3,10 @@ import { Fight, WEAPONS, RULES, WANES, plain, PRIVATE } from "../combat.js"; imp
 import { motionSamples } from "./motion.js";
 import { newMover, packTurn, unpackTurn, UNIT } from "../shared/move.js"; import { MAPS, spawn, free } from "../shared/maps.js";
 import { readFileSync } from "node:fs"; import { WORN } from "../growth.js"; import { pack } from "../shared/looks.js";
-import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Den } from "./den.js"; import { DOORS, byDoor, byLadder, byStairs } from "../shared/doors.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP, BAG, clean } from "../growth.js";
+import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Den } from "./den.js"; import { GONE } from "./crypts.js"; import { DOORS, byDoor, byLadder, byStairs } from "../shared/doors.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP, BAG, clean } from "../growth.js";
 
 const LEAD = 1, DRIFT = 1.02;               // a player's steps may bunch up by 1 s of movement (a hiccup in the line), and clocks may differ by 2 %. More than that is dropped
-const SILENT = 1, SIGHT = 40, REACH = 30, MEMORY = 600, EMPTY = 30, SAVE = 30;   // s without steps before somebody in mid-air is let down; m to pick a target; m to look at somebody's gear; s a name and spot are remembered; s an empty copy is kept; s between two saves
+const SILENT = 1, SIGHT = 40, REACH = 30, MEMORY = 600, EMPTY = 30, SAVE = 30, CROWD = 4000;   // s without steps before somebody in mid-air is let down; m to pick a target; m to look at somebody's gear; s a name and spot are remembered; s an empty copy is kept; s between two saves
 const CLOSE = 25, STILL = 10;       // whoever is further away than so many m is told only every 3rd tick; whoever stands still only every 10th
 const LOOKS = JSON.parse(readFileSync(new URL("../public/looks.json", import.meta.url), "utf8")), START = "1,2,3,4";      // the starting outfit, until the rules have a slot for each piece
 const FAR = 170, SIGNS = WANES.filter(k => k !== "free" && k !== "breath").concat("bleed", "burn");      // enemies and villagers further away than so many m aren't told at all: nobody could see them; what wears off and is shown to all
@@ -169,25 +169,25 @@ export class World {
 
   // down into the crypts: to the copy somebody of your group is in, or your own of a while ago, or a new one. That one has to be built first, so this takes a moment
   async enter(p, kind) {
-    const door = DOORS[kind], note = text => p.send(JSON.stringify({ type: "note", text })), can = () => this.players.get(p.key) === p && p.place && KINDS[p.place.kind].shared && p.unit.hp > 0 && byDoor(door, p.S, .5); if (!this.crypts || p.entering || !can()) return false; p.entering = true;
+    const door = DOORS[kind], note = text => p.send(JSON.stringify({ type: "note", text })), can = () => this.players.get(p.key) === p && p.place && KINDS[p.place.kind].shared && p.unit.hp > 0 && byDoor(door, p.S, .5); if (!this.crypts || p.entering || !can()) return false; p.entering = true; const wait = setTimeout(() => can() && note("Many are on the stairs. It will be your turn in a moment."), CROWD);
     try {
       let place = this.copyFor(p, kind);
-      if (!place) { const side = this.groups.of.get(p.key) ?? p.key; let b = this.building.get(side); if (!b) { b = this.crypts.take(kind, 1).then(floor => { const delve = { kind, seed: floor.seed, members: new Set(), floors: new Map(), inside: 0, emptied: this.time }, q = this.found(delve, floor); delve.floors.set(1, Promise.resolve(q)); return q; }).finally(() => this.building.delete(side)); this.building.set(side, b); } place = await b; if (!can()) return false; }
+      if (!place) { const side = this.groups.of.get(p.key) ?? p.key; let b = this.building.get(side); if (!b) { const who = new Set([can]); b = this.crypts.take(kind, 1, null, { still: () => [...who].some(f => f()) }).then(floor => { const delve = { kind, seed: floor.seed, members: new Set(), floors: new Map(), inside: 0, emptied: this.time }, q = this.found(delve, floor); delve.floors.set(1, Promise.resolve(q)); return q; }).finally(() => this.building.delete(side)); b.who = who; this.building.set(side, b); } b.who.add(can); place = await b; if (!can()) return false; }
       place.members.add(p.key); p.home = { ...door.out, z: MAPS.island.floorAt(door.out.x, door.out.y, MAPS.island.gz(door.out.x, door.out.y) + .3) }; p.place.remove(p, this.time); place.add(p, spawn(place.map, this.rnd), this.time); this.ahead(place); return true;
-    } catch (e) { console.error("crypt:", e.message); note("The way down is blocked. Try again in a moment."); return false; } finally { p.entering = false; }
+    } catch (e) { if (e.message !== GONE) { console.error("crypt:", e.message); note("The way down is blocked. Try again in a moment."); } return false; } finally { clearTimeout(wait); p.entering = false; }
   }
   // which crypt: the one your group is in now, or one you or they have been in. It is always entered from the top
   copyFor(p, kind) { const mates = new Set(this.groups.of.get(p.key)?.members.map(o => o.key).filter(k => k !== p.key)), all = [...this.places.values()].filter(q => q.kind === kind && q.floor.floor === 1 && (q.members.has(p.key) || [...mates].some(k => q.members.has(k)))), rank = q => ([...mates].some(k => this.players.get(k)?.place?.delve === q.delve) ? 2 : 0) + (q.members.has(p.key) ? 1 : 0); return all.sort((a, b) => rank(b) - rank(a))[0] ?? null; }
   // a delve is one crypt with all its floors: the same dice, the same people, and it is forgotten as a whole
   found(delve, floor) { const q = this.open(delve.kind, delve.members, floor); q.delve = delve; return q; }
-  floorOf(delve, n) { let b = delve.floors.get(n); if (!b) { b = this.crypts.take(delve.kind, n, delve.seed).then(floor => this.found(delve, floor)); delve.floors.set(n, b); b.catch(() => delve.floors.delete(n)); } return b; }
-  ahead(place) { const n = place.floor.floor + 1; if (n <= DOORS[place.kind].deep) this.floorOf(place.delve, n).catch(e => console.error("crypt:", e.message)); }      // the next floor is built while you are still on this one
+  floorOf(delve, n, ahead = false) { let b = delve.floors.get(n); if (!b) { const q = this.crypts.take(delve.kind, n, delve.seed, { spare: ahead, still: () => delve.inside > 0 }); b = q.then(floor => this.found(delve, floor)); b.job = q.job; delve.floors.set(n, b); b.catch(() => delve.floors.delete(n)); } if (!ahead && b.job) b.job.spare = false; return b; }
+  ahead(place) { const n = place.floor.floor + 1; if (n <= DOORS[place.kind].deep) this.floorOf(place.delve, n, true).catch(e => e.message !== GONE && console.error("crypt:", e.message)); }      // the next floor is built while you are still on this one
   async stairs(p, to) {
     const from = p.place, F = from.floor, n = F.floor + to; if (p.entering || p.unit.hp <= 0 || n < 1 || n > DOORS[from.kind].deep || byStairs(to > 0 ? F.down : F.up, p.S) < 2) return false; p.entering = true;
     try {
       const place = await this.floorOf(from.delve, n); if (this.players.get(p.key) !== p || p.place !== from || p.unit.hp <= 0) return false;
       from.remove(p, this.time); place.add(p, spawn(place.map, this.rnd, null, to > 0 ? place.map.start : place.floor.below), this.time); this.ahead(place); return true;
-    } catch (e) { console.error("crypt:", e.message); p.send(JSON.stringify({ type: "note", text: "The stairs are blocked. Try again in a moment." })); return false; } finally { p.entering = false; }
+    } catch (e) { if (e.message !== GONE) { console.error("crypt:", e.message); p.send(JSON.stringify({ type: "note", text: "The stairs are blocked. Try again in a moment." })); } return false; } finally { p.entering = false; }
   }
 
   // your steps, in order. false = nonsense, hang up
