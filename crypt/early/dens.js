@@ -22,7 +22,16 @@ const WHO = {
   cellar: { old: { spider: .4, rat: .35, beetle: .25 }, forgotten: { spider: .6, skeleton: .2, rat: .2 }, robbed: { spider: .2, rat: .55, beetle: .25 } },
   mine: { old: { spider: .4, beetle: .3, rat: .3 }, silent: { spider: .55, skeleton: .45 }, rich: { spider: .3, beetle: .7 } },
   barrow: { old: { spider: .4, skeleton: .4, rat: .2 }, glowing: { spider: .5, beetle: .5 }, overgrown: { spider: .45, beetle: .35, rat: .2 }, bones: { spider: .3, skeleton: .7 } } };
-const BATS = { share: .36, most: 3 };
+const BATS = { share: .36, most: 5 };
+
+// How many live on a floor, by its level. Whoever lays three in four of them
+// to rest on the way down is about as strong as each new floor when they
+// arrive there: the experience for a level (growth.js) is made to match.
+export const crowdOf = level => Math.round(MANY.first + MANY.more*(level - 1));
+export const MANY = { first: 14, more: 3, vary: .08 };
+// How far somebody strays from their place, and from how far away one calls
+// another (server/den.js, combat.js). Two groups never come close enough.
+export const STRAYS = { roams: 4.2, waits: 1.6, lies: 1.6, hangs: 1.6 }, CALLS = 4.5;
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const toward = (p, q) => Math.atan2(p.x - q.x, q.y - p.y);
@@ -38,9 +47,11 @@ function clearance(H, D, { push, floorAt }, out) {
   const last = { x: D.below[0], y: D.below[1] };
   // A roamer can see 7.5 m. Two roamers can close by 8.4 m and call
   // neighbours within 4.5 m. Leave a small margin beyond both limits.
+  // The later ones, who fill up a floor, stay where they are (still), so
+  // they may live nearer to each other without being called.
   const safe = (p, mate) => far(p, first) >= 12.2 && far(p, last) >= 12.2 &&
     far(p, up) > 6 && far(p, down) > 6 &&
-    out.every(o => o === mate || far(p, o) >= 13.2);
+    out.every(o => o === mate || far(p, o) >= (checks.still ? CALLS + STRAYS.waits + STRAYS[o.how] + .3 : 13.2));
 
   const fits = ({ x, y, z }, r = .55) => {
     if (H.field(x, y) < r + .25) return false;
@@ -66,7 +77,8 @@ function clearance(H, D, { push, floorAt }, out) {
     return null;
   };
   const door = p => H.ways.some(w => w.s(p.x, p.y) > -.72);
-  return { safe, fits, bed, clear, door };
+  const checks = { safe, fits, bed, clear, door, still: false };
+  return checks;
 }
 
 // A watch in a passage must be on the level, off the centre line, and clear
@@ -207,7 +219,7 @@ export function dens(P, solids) {
     const body = choose(q, role, mate);
     let h = wrap(toward(p, face) + pick.in(-.75, .75));
     const roam = role === "first" ? .75 : role === "cache" ? .12 : .4;
-    let how = pick() < roam && !mate ? "roams" : "waits";
+    let how = pick() < roam && !mate && !checks.still ? "roams" : "waits";
     if (body === "skeleton" && !mate && role !== "first" &&
         (q.kindOf === "row" || (q.mood === "bones" && pick() < .68))) {
       const a = checks.bed(p, h);
@@ -324,6 +336,23 @@ export function dens(P, solids) {
     const options = doors.get(q).filter(d => d !== door);
     if (options.length && q.kindOf === "room" && plan() < .28) continue;
     watch(q, door, plan.of(options), "side", plan() < (q.kindOf === "room" ? .22 : .39));
+  }
+  // The way down is set. Now the floor fills up: first the places where nobody
+  // lives yet, then the larger rooms get a second and a third group. On the
+  // very first floor they are all alone, and keep off the direct way.
+  const wanted = Math.round(crowdOf(level)*plan.in(1 - MANY.vary, 1 + MANY.vary));
+  checks.still = true;
+  const homes = [...H.rooms.filter(q => !q.start && !(beginner && route.includes(q))), ...(beginner ? [] : [...new Set(H.rooms.flatMap(q => doors.get(q)))].filter(d => d.length > 9))];
+  for (let turn = 0, came = 1; turn < 5 && came; turn++) {
+    came = 0;
+    const order = homes.map(q => ({ q, k: plan() + (q.way ? .35 : 0) + out.filter(o => o.room === (q.way ?? q).no).length*.6 })).sort((a, b) => a.k - b.k);
+    for (const { q } of order) {
+      if (out.length >= wanted) break;
+      if (q.way) { if (!turn && !out.some(o => o.room === q.way.no)) came += passage(q, "side", plan() < .5); continue; }
+      const door = entry.get(q); if (!door) continue;
+      const [x0, y0, x1, y1] = q.box, a = door.path[0], anchor = { x: plan.in(x0, x1), y: plan.in(y0, y1) };
+      came += post(q, anchor, a, "side", !beginner && out.length + 1 < wanted && plan() < .36);
+    }
   }
   if (kinds.length > 1 && MADE.includes("bat") && VERSION.bat[early]) {
     roost(H, version("bat"), out, singles, dice(seed*7919 + D.floor*104729 + 11), checks, solids.push);

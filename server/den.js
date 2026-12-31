@@ -3,9 +3,15 @@
 import { Fight, RULES } from "../combat.js"; import { Body, HEAVY } from "../shared/creatures.js";
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), toward = (a, x, y) => Math.atan2(x - a.x, y - a.y), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), TAU = Math.PI*2;
 const REACH = .35, LOST = 4, STUCK = 2.5, TRACK = .6, TRAIL = 90;      // m more than its stopping place from which it bites; s without any way to you, s without getting anywhere before it gives up; m between two footprints, and how many of them it can follow
+// How hard it is down here, measured with the sample players of tests/players.js on real floors. One enemy of your own level costs about a fifth of your health, two at once more than half of it; the first two floors are a little kinder.
+// Every further player near a fight makes the enemy tougher, and it teaches that much more: a group gets on about as fast as somebody alone, and everybody in it learns about as much
+export const HARD = { hp: 1.3, harm: 1.35, kind: .05, near: 30, most: 5, more: .8, fiercer: .09 };
+export const hard = level => { const k = HARD.kind*Math.max(0, 3 - level); return { hp: HARD.hp - k, harm: HARD.harm - k }; }, crowd = n => 1 + HARD.more*(n - 1);
 export class Den extends Fight {
   constructor(o) { super({ ...o, alone: false, grows: true, away: Infinity }); this.H = o.map.H; this.exits = o.exits ?? []; for (const f of this.foes) if (f.beast) { f.h = o.foes.find(q => q.x === f.sx && q.y === f.sy)?.h ?? f.h; f.z = o.map.gz(f.x, f.y); f.v = 0; f.hold = 0; f.back = []; f.wait = 1 + this.rnd()*6; } }
-  raise(f, level) { super.raise(f, level); if (!f.beast) return; f.max = Math.max(1, Math.round((level === 1 ? 42 : f.max)*f.tough)); f.hp = f.max; f.level = level; }
+  raise(f, level) { super.raise(f, level); if (!f.beast) return; const h = hard(level); f.max = f.alone = Math.max(1, Math.round((level === 1 ? 42 : f.max)*f.tough*h.hp)); f.hp = f.max; f.level = level; f.fierce = f.might = .58*(1 + .28*(level - 1))*h.harm; f.many = f.pays = 1; }
+  /** so many stand against it now. It only ever grows during a fight; what it has lost so far stays lost, as a part of the whole */
+  against(f) { const n = Math.min(HARD.most, this.players.filter(p => this.alive(p) && far(f, p) < HARD.near).length); if (n <= f.many) return; const left = f.hp/f.max; f.many = n; f.pays = crowd(n); f.max = Math.round(f.alone*f.pays); f.hp = Math.max(1, Math.round(f.max*left)); f.might = f.fierce*(1 + HARD.fiercer*(n - 1)); }
   /** nothing but floor between two places */
   clear(x0, y0, x1, y1, r = .3) { const l = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(l/.35); for (let i = 1; i < n; i++) if (this.H.field(x0 + (x1 - x0)*i/n, y0 + (y1 - y0)*i/n) < r) return false; return true; }
   step(dt) { for (const p of this.players) { const T = p.trail ??= [], l = T.at(-1); if (!l || Math.hypot(l[0] - p.x, l[1] - p.y) > TRACK) { T.push([p.x, p.y]); if (T.length > TRAIL) T.shift(); } } return super.step(dt); }
@@ -15,7 +21,7 @@ export class Den extends Fight {
     f.hold = down ? B.rise + .05 + (f.roof ? .48*(Math.max(.7, Math.min(2.4, Math.sqrt(Math.max(0, f.roof - 1.22)/1.1))) - 1) : 0) : B.calls; f.cd = Math.max(f.cd, f.hold + .1); this.say("notice", { who: f, ...(down ? { from: down } : {}) });
     if (!alone) for (const o of this.foes) if (o !== f && o.state === "home" && far(f, o) < RULES.help && this.clear(f.x, f.y, o.x, o.y)) this.wake(o, who, true);
   }
-  giveUp(f) { super.giveUp(f); f.hold = 0; f.v = 0; f.lost = f.stuck = 0; }
+  giveUp(f) { if (f.beast) { f.max = f.alone; f.might = f.fierce; f.many = f.pays = 1; } super.giveUp(f); f.hold = 0; f.v = 0; f.lost = f.stuck = 0; }
   comes(u) { if (!u.beast) return super.comes(u); const B = Body(u.beast); return +(Math.max(0, u.cd, u.hold ?? 0, u.daze ?? 0) + (u.big ? B.heavy : B.bite).lands).toFixed(2); }
   swing(u, dt) {
     if (!u.beast) return super.swing(u, dt); u.cd -= dt; if (u.cd > 0) return; u.cd = Math.max(u.cd, -dt); const t = u.target; if (u.state !== "fight" || u.free > 0 || u.daze > 0 || u.hold > 0 || !this.alive(u) || !this.alive(t)) return;
@@ -40,6 +46,7 @@ export class Den extends Fight {
     else if ((f.wait -= dt) < 0) { const a = this.rnd()*TAU, l = .8 + this.rnd()*(f.stroll - .8), x = f.sx + Math.cos(a)*l, y = f.sy + Math.sin(a)*l; f.wait = .4; if (this.H.field(x, y) > Math.max(.8, f.wide*2.3) && this.H.who(x, y).no === f.room && this.clear(f.x, f.y, x, y, .5) && this.exits.every(e => Math.hypot(x - e.x, y - e.y) > 2.6)) f.goal = [x, y]; }
   }
   hunt(f, dt) {
+    this.against(f);
     const m = f.target; if (!this.alive(m) || Math.hypot(f.x - f.sx, f.y - f.sy) > RULES.leash || f.stuck > STUCK || f.lost > LOST || Math.abs((m.z ?? f.z) - f.z) > 2.2 && (f.lost += dt) > LOST) return this.giveUp(f);
     if (f.hold > 0) { f.hold -= dt; f.v = 0; if (!f.roof) this.turn(f, toward(f, m.x, m.y), dt, 6); return; }
     if (f.free > 0) { f.v = 0; this.turn(f, toward(f, m.x, m.y), dt, 3); return; }

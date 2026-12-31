@@ -251,7 +251,7 @@ export class Fight {
     const harm = new Map([...f.hate].filter(([p, n]) => n > 0 && p.learned && this.players.includes(p) && this.alive(p))), list = this.share(f, harm).filter(([p]) => p.learned && this.players.includes(p) && this.alive(p)), level = f.level ?? 1; f.loot = new Map(); f.stay = RULES.corpse;
     for (const [p, part] of list) {
       const found = this.found(p, level), things = []; if (this.luck() < .6 || !p.kills) things.push(found(p.kills ? 0 : 2)); if (this.luck() < .08) things.push(found(0)); p.kills++;      // your very first kill always has something fine on it
-      f.loot.set(p, { coins: Math.round((1 + Math.floor(this.luck()*(3 + 2*level)))*p.st.purse), things }); f.stay = RULES.linger; this.say("drop", { who: f, to: p }); this.gain(p, Math.max(1, Math.round(worth(level, p.level)*part)));
+      f.loot.set(p, { coins: Math.round((1 + Math.floor(this.luck()*(3 + 2*level)))*p.st.purse), things }); f.stay = RULES.linger; this.say("drop", { who: f, to: p }); this.gain(p, Math.max(1, Math.round(worth(level, p.level)*part*(f.pays ?? 1))));
     }
   }
   /** the dice for one thing that this player finds */

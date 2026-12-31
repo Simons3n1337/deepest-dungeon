@@ -1,7 +1,7 @@
 // Growing stronger: levels, things to find, the tree of skills. Tables and sums only: no drawing, no browser. combat.js asks here, the screen reads the names and texts
 import { WEAPONS, SHIELDS } from "./combat.js"; import { NODES, FRAMES, WAYS, SKILLS, GLASS, RARE, barred, gives, vowed } from "./tree.js";      // combat.js is used inside functions only: the two files need each other. TOP: the highest level
 export const TOP = 30, BAG = 20, WORN = ["main", "off", "neck", "ring1", "ring2"];
-export const need = level => 60*level + 15*level*level;                                                        // experience from this level to the next
+export const need = level => Math.round((9 + 1.5*level + .1*level*level)*(20 + 5*level));                             // experience from this level to the next, as so many enemies of your own level: 11 at first, 19 at level 5, 34 at level 10. Made to match how many live on a floor (crowdOf in crypt/early/dens.js)
 export const worth = (foe, level) => Math.max(1, Math.round((20 + 5*foe)*Math.max(.1, Math.min(1.3, 1 + (foe - level)*.15))));      // a stronger enemy teaches more, a weak one hardly anything
 
 // ---- the skills are in tree.js: one great window. Everything it holds can be had from here too
