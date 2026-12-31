@@ -1,10 +1,10 @@
-// Right click on another player: a small menu beside the pointer, and the window that shows what somebody wears (sheet.js). Looks: skin.css, places: people.css.
-import "./skin.css"; import "./people.css"; import { WEAPONS } from "./combat.js"; import { sheet, numbers } from "./sheet.js"; import { unpack } from "./shared/looks.js";
-const MOST = 5;
+// Right click on another player: a small menu beside the pointer, and the window that shows what somebody wears: your own (key C) and that of others are the same.
+import { lines } from "./ui/windows.js"; import { figure } from "./figure.js"; import { unpack } from "./shared/looks.js";
+const MOST = 5, MODELS = { sword: "sword1", axe: "axe", mace: "mace" };
 export const REACH = 30;      // m; the server checks the same
 const el = (tag, cls, text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; if (tag === "button") e.type = "button"; return e; };
 export function people({ net, G, chat, party, scene, crowd, ground, sex, back }) {
-  const F = G.F, looks = crowd.looks, menu = el("div", "t-frame"); menu.id = "who"; menu.hidden = true; menu.setAttribute("role", "menu"); document.body.append(menu);
+  const F = G.F, { U, W } = G.H, looks = crowd.looks ?? [], menu = el("div", "note"); menu.id = "who"; menu.hidden = true; menu.setAttribute("role", "menu"); U.root.append(menu);
   const group = (what, name) => net.say({ type: "group", do: what, name }), here = u => !!u && F.units.get(u.id) === u, far = u => Math.hypot(u.x - F.me.x, u.y - F.me.y), byName = n => F.players.find(p => p.name === n);
   let shown = null, seen = "", asked = 0, time = 0, fresh = 0;
   // ---- the menu
@@ -21,13 +21,16 @@ export function people({ net, G, chat, party, scene, crowd, ground, sex, back })
   menu.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); hide(); back(); } if (["Enter", " "].includes(e.key)) e.stopPropagation(); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); const b = [...menu.querySelectorAll("button:not(:disabled)")], i = b.indexOf(document.activeElement); b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length].focus(); } });
   // a name in a group bar or in the chat, wherever it stands: data-name says whose
   document.addEventListener("contextmenu", e => { const n = e.target.closest?.("[data-name]"); if (n) { e.preventDefault(); open(n.dataset.name, e.clientX, e.clientY); } });
-  G.H.onFace = (u, x, y) => { if (u.team === "player") open(u.name, x, y); };      // the portraits of the new look
-  // ---- what somebody wears: your own window (key C) and the one of others are the same
-  const now = u => [u.wears, u.weapon, u.shield, u.level, u.name, u.sex].join("|"), S = sheet({ root: document.getElementById("hud"), scene, crowd, ground, tip: G.H.P.tip, back, onSound: n => G.snd.play(n), onUnequip: s => F.unequip(F.me, s) }), shut = () => { shown = null; return S.close(); };
+  // ---- what somebody wears. The figure in the middle is alive: figure.js draws it by itself
+  const now = u => [u.wears, u.weapon, u.shield, u.level, u.name, u.sex].join("|"), fig = figure({ scene, crowd, ground }), dress = wear => Object.fromEntries(Object.entries(wear).map(([s, id]) => [s, looks.find(l => l.look === id && l.slot === s)]).filter(e => e[1]).map(([s, l]) => [s, { name: l.name, pic: `/ic_look_${l.look}.png` }])); let on = null, is = "";
+  fig.canvas.setAttribute("role", "img"); fig.canvas.setAttribute("aria-label", "Pull to turn");
+  // o = { who: anything that tells people apart, name, level, sex, weapon, shield, gear: { slot: thing }, wear: { slot: look }, sums, mine }
+  function show(o) { const fresh = !W.sheet.open || on?.who !== o.who, key = JSON.stringify(o); on = o; if (key === is && !fresh) return; is = key; W.fillSheet({ name: o.name, gear: o.gear, wear: dress(o.wear), sums: o.sums, figure: fig.canvas, mine: o.mine }); W.sheet.set(true); const q = U.k*Math.min(2, devicePixelRatio || 1)*1.25; fig.show({ who: o.who, sex: o.sex, wear: o.wear, hold: o.weapon && o.weapon !== "fists" ? MODELS[o.weapon] : null, shield: o.shield ?? null }, Math.round(214*q), Math.round(304*q)); }
+  W.sheet.closed = () => { on = null; is = ""; shown = null; fig.hide(); }; const shut = () => { if (!W.sheet.open) return false; W.sheet.set(false); return true; };
   function ask(u) { asked = time; seen = now(u); net.say({ type: "inspect", id: u.id }); }
   function inspect(u) { if (!here(u)) return; shown = u; ask(u); }
-  const own = () => S.show({ who: "me", mine: true, name: F.me.name, level: F.me.level, sex: sex(), weapon: F.me.weapon, shield: F.me.shield, gear: F.me.gear, wear: unpack(F.me.wears, looks), sums: numbers(F.me, WEAPONS[F.me.weapon]) }), me = () => { if (S.who?.mine) return void shut(); shown = null; own(); };
-  net.on.inspected = m => { const u = shown; if (!u || u.id !== m.id) return; asked = 0; S.show({ who: u.id, name: u.name, level: u.level, sex: u.sex, weapon: u.weapon, shield: u.shield, gear: m.gear, wear: unpack(u.wears, looks) }); };
-  return { open, inspect, me, hide, shut, menu, sheet: S, close: () => { const a = hide(); return a || shut(); }, get shown() { return shown; },
-    draw(dt) { time += dt; S.step(dt); if (S.who?.mine && time - fresh > .2) { fresh = time; own(); } if (!shown) return; if (!here(shown) || far(shown) > REACH + 3) return void shut(); if (now(shown) !== seen || (asked && time - asked > 1)) ask(shown); } };      // changed clothes, or no answer: ask again
+  const own = () => show({ who: "me", mine: true, name: F.me.name, level: F.me.level, sex: sex(), weapon: F.me.weapon, shield: F.me.shield, gear: F.me.gear, wear: unpack(F.me.wears, looks), sums: lines(F.me, F.me.st) }), me = () => { if (on?.mine) return void shut(); shown = null; own(); }; G.H.sheet = me;
+  net.on.inspected = m => { const u = shown; if (!u || u.id !== m.id) return; asked = 0; show({ who: u.id, name: `${u.name}, level ${u.level}`, level: u.level, sex: u.sex, weapon: u.weapon, shield: u.shield, gear: m.gear, wear: unpack(u.wears, looks) }); };
+  return { open, inspect, me, hide, shut, menu, fig, close: () => { const a = hide(); return a || shut(); }, get shown() { return shown; }, get who() { return on; },
+    draw(dt) { time += dt; fig.step(dt); if (on?.mine && time - fresh > .2) { fresh = time; own(); } if (!shown) return; if (!here(shown) || far(shown) > REACH + 3) { shown = null; return void shut(); } if (now(shown) !== seen || (asked && time - asked > 1)) ask(shown); } };      // changed clothes, or no answer: ask again
 }

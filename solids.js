@@ -1,6 +1,6 @@
 // The land and everything you can bump into, trees and houses included. Blender-style coordinates: x right, y away, z up.
 // The page and the server load this same file: what stops you is the same for both.
-import { PLAN, PATHS } from "./plan.js";
+import { PLAN, PATHS } from "./plan.js"; import { GATE, STEPS, WALLS, GIANTS, PLINTH, STATUE, YARD, UP, TALL, EAVES, WIDE, DEEP, out, foot, open } from "./shared/gate.js";
 const onServer = typeof window === "undefined"; export const file = async f => { if (!onServer) return (await fetch("/" + f)).arrayBuffer(); const { readFile } = await import(/* @vite-ignore */ "node:fs/promises"); const b = await readFile(new URL("./public/" + f, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const [info, heights, stood, wild, extra, built] = await Promise.all(["land.json", "land.bin", "stand.json", "nature.json", "extra.json", "village.json"].map(file)), read = b => JSON.parse(new TextDecoder().decode(b));
 export const ISLE = read(info); const HH = new Uint16Array(heights), { n: N, x0: X0, y0: Y0, lo: LO, hi: HI, sea: SEA, mere: MERE, arch: [AX, AY] } = ISLE, K = (HI - LO)/65535;
@@ -99,15 +99,19 @@ const turned = ([, x, y, deg, s = 1], u, w) => { const a = deg*Math.PI/180, c = 
 function clear(list) {
   const boxes = PLAN.flatMap(p => (HOUSES[p[0]]?.boxes ?? []).map(([u, w, t, hx, hy]) => [...turned(p, u, w), (p[3] + t)*Math.PI/180, hx*(p[4] ?? 1), hy*(p[4] ?? 1)])), doors = PLAN.flatMap(p => (HOUSES[p[0]]?.bare ?? []).map(([u, w, r]) => [...turned(p, u, w), r*(p[4] ?? 1)]));
   const ways = PATHS.flatMap(([w, ...P]) => P.slice(1).map((b, i) => [...P[i], ...b, w/2])), off = (x, y, [a, b, c, d, w]) => { const t = Math.max(0, Math.min(1, ((x - a)*(c - a) + (y - b)*(d - b))/((c - a)**2 + (d - b)**2))); return Math.hypot(x - a - (c - a)*t, y - b - (d - b)*t) - w; };
-  return list.filter(([k, x, y]) => { if (k === "camp") return true; const m = /^(oak|pine)/.test(k) ? 1.6 : /^(little|haw|gold|low)/.test(k) ? 1.1 : /^bush/.test(k) ? 1.0 : .35;
+  return list.filter(([k, x, y]) => { if (k === "camp") return true; if (open(x, y)) return false; const m = /^(oak|pine)/.test(k) ? 1.6 : /^(little|haw|gold|low)/.test(k) ? 1.1 : /^bush/.test(k) ? 1.0 : .35;
     if (k === "sign" && PLAN.some(p => p[0] === "signpost" && Math.hypot(p[1] - x, p[2] - y) < 8)) return false;
     if (doors.some(([a, b, r]) => Math.hypot(x - a, y - b) < r + m*.6) || ways.some(s => Math.abs(s[0] - x) < 30 && Math.abs(s[1] - y) < 30 && off(x, y, s) < m)) return false;
     return !boxes.some(([bx, by, a, hx, hy]) => { const dx = x - bx, dy = y - by; if (Math.abs(dx) > 14 || Math.abs(dy) > 14) return false; return Math.abs(dx*Math.cos(a) + dy*Math.sin(a)) < hx + m && Math.abs(dy*Math.cos(a) - dx*Math.sin(a)) < hy + m; }); });
 }
-export const STAND = clear(read(stood));
+export const STAND = [...clear(read(stood)), ...YARD];
 for (const [k, x, y, a, s = 1] of STAND) { const I = PLANTS[k], z = gz(x, y); if (!I) continue;
   if (I.r) { const t = I.top*s; add(I.top ? round(x, y, I.r*s*1.12, z + t, { plant: true, tall: t > 2.2, cam: z + t }) : round(x, y, I.r*s*1.28, z + 20, { plant: true, tall: true, cam: z + 8.5, foot: I.r*s*1.1, low: z })); }
   if (I.long) add(obb(x, y, a*180/Math.PI, I.long[0]/2*s, I.long[1]*s, z + I.long[2]*s, { plant: true })); }
+// ---- the gate of the crypts (shared/gate.js): steps to walk on, walls, the giants, and its roof for the camera
+{ const g = foot(gz), part = ([u0, u1, v0, v1], top, more) => add(obb(...out((u0 + u1)/2, (v0 + v1)/2), GATE.deg, (u1 - u0)/2, (v1 - v0)/2, top, more)); for (const q of STEPS) part(q, g + q[4]); for (const q of WALLS) part(q, g + 20, { tall: true, cam: g + EAVES });
+  for (const [u, v, s] of GIANTS) { const [x, y] = out(u, v), z = gz(x, y); add(obb(x, y, GATE.deg, PLINTH.r*s, PLINTH.r*s, z + 20, { tall: true, cam: z + (PLINTH.h + STATUE)*s })); }
+  { const [x, y] = out(0, DEEP/2); GABLES.push({ x, y, a: (GATE.deg + 90)*Math.PI/180, hx: DEEP/2, hy: WIDE, z0: g, ze: EAVES, zr: TALL }); } }
 // ---- the village: walls, steps, fences, and the roofs for the camera
 for (const p of PLAN) { const [k, x, y, deg, s = 1, dz] = p, I = HOUSES[k], z = dz?.z ?? gz(x, y) + (dz ?? 0); if (!I) continue;
   for (const [u, w, turn, hx, hy, top, kind] of I.boxes ?? []) add(obb(...turned(p, u, w), deg + turn, hx*s, hy*s, z + top*s, kind === "wall" ? { tall: true, cam: z + (I.roofs?.[0]?.[5] ?? 2.6)*s } : kind === "thin" ? { tall: true, cam: -9 } : {}));

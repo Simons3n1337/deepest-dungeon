@@ -1,22 +1,22 @@
 # Deepest Dungeon
 
-A browser MMORPG on an island where it is always dusk. Everybody carries a light; the ruins on the hill are the way down.
+A browser MMORPG where it is always dusk. A stone gate stands in the meadows, two hooded giants beside it, and behind it the stairs go down.
 
-![A player and a friend by the cottage, with the character window open](docs/screenshot.jpg)
+![The gate to the Old Crypts](docs/gate.jpg)
 
-Early days. There is one island with a village, trees and enemies for levels 1 to 30, and a dungeon that builds itself anew on every visit. The two aren't joined yet: the dungeons have a page of their own, and nothing down there can hurt you so far.
+Early days. There is an island with a village, trees and enemies for levels 1 to 30, and below it the first dungeon: five floors of crypts that are different every time you go in.
 
 ## What works
 - Moving, jumping and fighting with other players, checked by the server 20 times a second
-- Sword, axe, mace and shield, enemies that fight back, levels, skills, loot and a bag
-- Groups of up to five, chat, whispers, a map that shows your group
-- Clothes and weapons that everybody sees, and a window to look at each other's
+- **The Old Crypts**: five floors joined by their stairs, for levels 1 to 5. Alone or with your group, a new layout on every visit. Skeletons, spiders, rats, beetles and bats sleep, wander, notice you and follow you round corners
+- Sword, axe, mace and shield. With a small shield you can turn a blow aside at the right moment and strike back
+- **One great window of glass** instead of a skill tree: 708 panes, two for every level, six ways to go and paths between them
+- Loot, coins, a bag and gear that everybody sees on you
+- Groups of up to five, chat, whispers, maps that show your group
+- Recorded sounds for everything, footsteps on five kinds of ground included
 - Characters are saved
 
-In the dungeons (one player, no server needed):
-- Crypts, cellars, a mine and a burial mound for the first 20 levels, each with its own layout and light, several floors deep
-- A great stronghold for later levels, built stone by stone from a number
-- Spiders, rats, beetles, bats and skeletons that notice you, come after you and go home again
+![A skeleton in the crypts](docs/crypt.jpg)
 
 ## Run it
 You need [Bun](https://bun.sh) and a graphics card.
@@ -27,42 +27,45 @@ bun run server    # the game server, on 127.0.0.1:5293
 bun run dev       # in a second terminal: the page
 ```
 
-Then open http://127.0.0.1:5193. A second browser is a second player. `bun run bots` brings company. Both listen on this computer only.
+Then open http://127.0.0.1:5193. A second browser is a second player. `bun run bots` brings company. Both listen on this computer only. [HOSTING.md](HOSTING.md) tells how to put it on a server for others.
 
-The dungeons run on their own:
+Press Escape in the game for the keys and settings. Adjust the camera with the mouse wheel or the Camera distance slider.
+
+## The workshop for dungeons
+The places that are not in the game yet can be walked through on a page of their own (one player, no server needed):
 
 ```sh
 bun run dungeons
 ```
 
-![A skeleton in the crypts](docs/dungeon.jpg)
-
-- [Crypts](http://127.0.0.1:5190/?place=crypt&seed=7&floor=1), then walk down the stairs
-- [Cellars](http://127.0.0.1:5190/?place=cellar&seed=4&floor=1), [mine](http://127.0.0.1:5190/?place=mine&seed=7&floor=1), [burial mound](http://127.0.0.1:5190/?place=barrow&seed=1&floor=1)
-- [The stronghold](http://127.0.0.1:5190/?depth=10&seed=5). This one is heavy: it wants a graphics card with about 2 GB of its own memory.
+- [Cellars](http://127.0.0.1:5190/?place=cellar&seed=4&floor=1), [mine](http://127.0.0.1:5190/?place=mine&seed=7&floor=1), [burial mound](http://127.0.0.1:5190/?place=barrow&seed=1&floor=1), for levels 5 to 20
+- [The stronghold](http://127.0.0.1:5190/?depth=10&seed=5) for later levels, built stone by stone from a number. This one is heavy: it wants a graphics card with about 2 GB of its own memory.
 
 Change `seed` in the address for another dungeon, or leave it out and get a new one each time. M opens the map.
 
-Press Escape in the game for the keys and settings. Adjust the camera with the mouse wheel or the Camera distance slider. The game remembers your preferred distance even when the camera moves closer to avoid a wall.
-
-On the development page, open `camera.html` to compare the same run at 5.6, 9 and 13.7 metres. You can also inspect foot placement in `footing.html` and compare the player and observer views in `transitions.html`.
+![A skeleton in the workshop](docs/dungeon.jpg)
 
 ## Tests
-`bun test ./tests --timeout 40000` checks the rules and the server. `./alltests.sh` also plays the game in real browsers; it needs Node, Google Chrome and the page running.
+`bun run test` checks the rules and the server. `./alltests.sh` also plays the game in real browsers; it needs Node, Google Chrome and the page running. `bun tools/walk.mjs 1-12 1` lets a character of the computer walk through twelve crypts and says whether they are too empty or too hard.
+
+On the development page, `camera.html` compares the same run at three camera distances, `footing.html` shows where the feet go, and `transitions.html` compares what the player and somebody watching see.
 
 ## Finding your way
-- `main.js` draws the world, `game.js` ties the fight to the picture, `combat.js` and `growth.js` are the rules
+- `main.js` draws the island, `crypt/play.js` the crypts; `game.js` ties the fight to the picture in both
+- `combat.js`, `growth.js`, `tree.js` and `powers.js` are the rules, one truth for the server and the page
+- `ui/` is the interface. It knows no game, `screen.js` tells it what to show. `deeds.js` is what abilities look and sound like
 - `server/` is the game server, `shared/` is what server and browser have in common
-- `dungeons/` is the dungeon page: `architect.js` and `build.js` make the stronghold, `early/` the first four places, `mobs.js` draws the creatures
+- `crypt/early/` builds the first dungeons, `dungeons/` is the workshop with its own copy of the same code
 - [NETWORK.md](NETWORK.md) explains how the multiplayer works
 - [CONTRIBUTING.md](CONTRIBUTING.md) is for everybody who wants to help
 
 ## Made with
 - [Babylon.js](https://www.babylonjs.com) (Apache 2.0) and [Vite](https://vite.dev) (MIT)
 - Bodies, hair and basic animations started from the [Universal Base Characters](https://quaternius.itch.io/universal-base-characters) and the [Universal Animation Library](https://opengameart.org/content/universal-animation-library) by Quaternius (CC0), reshaped and repainted
-- The fonts [Alegreya](https://github.com/huertatipografica/Alegreya) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) (SIL Open Font License, see `public/fonts/OFL.txt`)
+- The sounds are cut and layered from recordings in the public domain (CC0). [Who made them](docs/SOUNDS.md)
+- The fonts [Alegreya](https://github.com/huertatipografica/Alegreya), [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) and [Grenze](https://github.com/Omnibus-Type/Grenze) (SIL Open Font License, see `public/fonts/`)
 
-The world, dungeons, creatures, clothes, weapons, icons and sounds were made for this game.
+The world, dungeons, creatures, clothes, weapons, icons and the interface were made for this game.
 
 ## Licence
 No licence has been chosen yet, so all rights are reserved for now, except for the parts listed above, which keep their own licences.

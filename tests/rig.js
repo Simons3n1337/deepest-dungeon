@@ -1,0 +1,13 @@
+// A place without a map in which nobody moves by themselves: one player with these panes lit, looking north, and enemies around. For powers.test.js
+import { Fight } from "../combat.js"; import { flat } from "./players.js";
+export const thing = (kind, grade, level, lines = [], more = {}) => ({ kind, grade, level, lines, ...more });
+// the enemy as this player sees it, with everything that lies on it, to read and to set
+const seen = (F, u, f) => { const v = F.view(u, f), o = { v, f }; for (const [k, at, name] of [["bleed", v], ["blood", v], ["burn", v], ["heat", v], ["hp", f], ["dazed", f, "daze"], ["held", f], ["weak", f], ["broke", f], ["marked", f]]) Object.defineProperty(o, k, { get: () => at[name ?? k] ?? 0, set: n => { at[name ?? k] = n; } }); return o; };
+export function rig(L = [], { level = 30, foes = [[0, 1.5]], dice = .99, gear = {}, glass = {}, hp = 1e6, friends = [] } = {}) {
+  if (process.env.MUTE) L = [];          // MUTE=1: nothing is lit. Whatever powers.test.js still calls good then does not test its pane
+  const W = { dice }, F = W.F = new Fight({ alone: false, map: flat, grows: true, rnd: () => typeof W.dice === "function" ? W.dice() : W.dice, friends: q => F.players.filter(p => p !== q), foes: foes.map(([x, y]) => ({ x, y, level, aggro: 0, stroll: 0 })) });
+  const join = (L, x, y, gear = {}, glass = {}) => { const u = F.add({ x, y, h: 0 }); u.level = level; u.learned = new Set(L); u.glass = glass; Object.assign(u.gear, { main: thing("sword", 1, level), off: thing("buckler", 1, level), neck: null, ring1: null, ring2: null, ...gear }); F.refresh(u); u.hp = u.max; return u; }, u = W.p = join(L, 0, 0, gear, glass); W.friends = friends.map(([x, y, L = []]) => join(L, x, y));
+  for (const f of F.foes) { f.hp = f.max = hp; f.state = "fight"; f.z = 0; f.hate.set(u, .001); f.target = u; } u.target = F.foes[0]; W.all = F.foes.map(f => seen(F, u, f)); W.m = W.all[0]; W.f = u.pw; F.events = [];
+  W.took = (i = 0, by = u) => F.events.filter(e => ["land", "tick"].includes(e.type) && e.to === F.foes[i] && e.by === by).reduce((a, e) => a + e.amount, 0); W.strike = (m = W.m, ...a) => u.pw.strike(m.v, ...a); W.use = (k, m = W.m, to = u) => u.pw.use[k](k === "star" || k === "snare" ? { x: 0, y: 0, z: 0, ...(m.v ? { x: m.f.x, y: m.f.y } : m) } : m?.v ?? null, to); W.hurt = (n, kind = "hit", from = 0) => { const h = u.hp; F.struck(u, F.foes[from], kind, n); return h - u.hp; };
+  W.run = (t, how) => { for (let i = 0; i < Math.round(t*20); i++) { u.pw.step(.05, { fight: true, ...how }); for (const k of ["brace", "lit", "stand", "rush"]) if (u[k] > 0) u[k] = Math.max(0, u[k] - .05); } }; W.later = () => { for (const q of F.plans.splice(0)) q.run(); }; return W;
+}

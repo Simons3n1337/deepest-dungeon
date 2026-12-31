@@ -1,0 +1,32 @@
+// Six sample players for the tests: which hearts of the great window they want, and a whole fight fought by one of them about as well as somebody does who knows their abilities.
+import { Fight } from "../combat.js"; import { TICK } from "../shared/proto.js";
+import { NODES, SKILLS, NEED, way, barred, points, shut, count, known, find, asleep, special } from "../growth.js";
+export const BUILDS = [
+  { name: "Blood and fire", about: "They bleed, they burn, and the one feeds the other", weapon: "axe", aims: ["vein", "cinder", "price", "boil", "lit", "fever", "blaze", "rush", "star", "salt"], ways: ["blood", "fire"], likes: ["bleed", "fire", "dmg", "pace", "crit"] },
+  { name: "Fire", about: "Never touches anybody, burns everybody", weapon: "sword", aims: ["cinder", "white", "coals", "blaze", "hearth", "fuel", "star", "pyre", "v_ash", "v_tinder", "lit"], ways: ["fire", "mercy"], likes: ["fire", "haste", "skill", "health"] },
+  { name: "Healer", about: "Nobody goes down beside this one", weapon: "mace", aims: ["mend", "long", "ward", "over", "shared", "wind", "dawn", "kind", "blaze", "v_peace", "walk"], ways: ["mercy", "fire"], likes: ["heal", "health", "fire", "haste", "shell"] },
+  { name: "Knives", about: "By the time they reach you there are fewer of them", weapon: "sword", aims: ["knife", "second", "snare", "ambush", "arm", "quarry", "v_far", "miss", "walk", "feet"], ways: ["hunt", "mercy"], likes: ["far", "crit", "haste", "dodge", "run"] },
+  { name: "Iron", about: "They break themselves on you", weapon: "mace", aims: ["brace", "unbroken", "ram", "wall", "hard", "call", "stand", "rivet", "hide", "v_anchor", "eye"], ways: ["iron", "ruin"], likes: ["health", "tough", "block", "thorn", "dmg"] },
+  { name: "One blow", about: "Waits, waits, and then it is over", weapon: "mace", aims: ["crack", "worse", "hand", "quake", "down", "fourth", "reap", "v_one", "giant", "v_weight"], ways: ["ruin", "blood"], likes: ["blow", "dmg", "maces", "crush", "skill"] }];
+/** the panes a player of this level has lit who wants all that: from heart to heart by the shortest way, and what is left fills up with what they like */
+export function grow(level, { aims = [], ways = [], likes = [] }, begin = []) {
+  const u = { level, learned: new Set(begin), glass: {} }, give = n => likes.reduce((a, k, i) => a + (n.give[k] ? 9 - i : 0), 0), fill = colour => { let best = null; for (const n of Object.values(NODES)) { if (n.kind !== "small" || u.learned.has(n.id) || (colour ? !n.ways.includes(colour) : !n.ways.some(w => ways.includes(w))) || barred(u, n.id)) continue; const s = give(n) - (n.bead ? 3 : 0) + (n.rose && NODES[n.id].near.filter(k => u.learned.has(k)).length); if (!best || s > best[0]) best = [s, n.id]; } if (best) u.learned.add(best[1]); return !!best; };
+  while (points(u) > 0) { let on = false; for (const id of aims) { const n = NODES[id]; if (u.learned.has(id) || shut(u, n)) continue; if (n.kind === "great" && count(u, n.ways[0]) < NEED - 1) { if (points(u) > NEED - count(u, n.ways[0]) && fill(n.ways[0])) { on = true; break; } continue; } const w = way(u, id); if (!w || w.length > points(u)) continue; for (const k of w) u.learned.add(k); on = true; break; } if (!on && !fill()) break; } return u.learned; }
+export const dice = s => () => (s = s*16807 % 2147483647)/2147483647, flat = { push() {}, blocked: () => false, gz: () => 0 }, slot = { sword: "main", axe: "main", mace: "main", buckler: "off", charm: "neck", ring: "ring1" };
+/** a player of this level with plain things of about that level. build: one of BUILDS or null for nothing lit */
+export function player(F, level, build, r, at = {}) {
+  const u = F.add({ x: 0, y: 0, z: 0, h: 0, ...at }); u.level = level; for (let i = 0; i < 40 && level > 1; i++) { const t = find(Math.max(1, level - Math.floor(r()*3)), r, 1); if (t.grade <= 2 && t.kind !== "glass") u.gear[slot[t.kind]] = t; } if (build && u.gear.main) u.gear.main = { ...u.gear.main, kind: build.weapon };
+  if (build) u.learned = new Set([...grow(level, build)]); F.refresh(u); u.hp = u.pw.top(); return u;
+}
+/** what they would press now. Not more than one key in about a third of a second */
+export function press(F, u, r) {
+  const t = u.target, P = u.learned, h = u.hp/u.max, L = F.foes.filter(f => f.hp > 0 && f.state === "fight"), d = t ? Math.hypot(t.x - u.x, t.y - u.y) : 99, near = L.filter(f => Math.hypot(f.x - u.x, f.y - u.y) < 5).length, touch = d < 2.8, m = t && u.views.get(t), can = (k, yes) => yes && (k === "blow" || P.has(k)) && !asleep(u, k) && !(u.cool[k] > 0);
+  for (const [k, yes] of [["stand", h < .3], ["dawn", h < .5], ["mend", h < .72], ["ward", h < .9 && touch], ["brace", touch && (near > 1 || h < .8)], ["harvest", m?.bleed > 0 && (m.blood > 8 + u.level || h < .6)], ["last", touch && t.hp <= t.max/3], ["quarry", d < 20], ["star", d < 20], ["snare", d > 3 && d < 10], ["cinder", d < 18], ["knife", d < 20], ["blaze", near > 0], ["rush", touch && h > .5], ["quake", near > 0], ["ram", touch], ["crack", touch], ["vein", touch && !(m?.bleed > 3 && !P.has("deep")) && h > .15], ["blow", touch]]) if (can(k, yes)) { F.use(u, k); return; }
+}
+/** a whole fight. foes: their levels; tough: so many times the health */
+export function bout(level, foes, seed, build = null, { tough = 1, from = 9, parry = 0 } = {}) {
+  const r = dice(seed), F = new Fight({ alone: false, map: flat, grows: true, rnd: r, foes: foes.map((l, i) => ({ x: [0, 1.6, -1.6, 2.6, -2.6][i], y: from + i*.3, level: l, weapon: ["sword", "axe", "mace"][(seed + i) % 3], aggro: 0, stroll: 0 })) }), u = player(F, level, build, r); for (const f of F.foes) { f.hp = f.max = Math.round(f.max*tough); F.wake(f, u, true); } F.target(u, F.foes[0]); F.attack(u, true);
+  let t = 0, low = u.max; for (; t < 240 && u.hp > 0 && F.foes.some(f => f.hp > 0); t += TICK) { if (!F.alive(u.target)) { const n = F.foes.filter(f => f.hp > 0).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0]; F.target(u, n); F.attack(u, true); } u.h = Math.atan2(u.target.x - u.x, u.target.y - u.y); if (!u.next && r() < .15) press(F, u, r); if (parry && u.shield && !(u.cool.parry > 0) && F.flying.some(b => b.to === u && b.t > .1 && b.t < .3) && r() < parry) F.use(u, "parry"); if (u.open > 0 && r() < .3) F.use(u, "counter"); F.step(TICK); if (u.hp > 0) low = Math.min(low, u.hp); }
+  const won = u.hp > 0 && !F.foes.some(f => f.hp > 0); return { t, won, lost: won ? 1 - low/u.max : 1, left: Math.max(0, u.hp/u.max) };
+}
+export const mid = L => L.sort((a, b) => a - b)[Math.floor(L.length/2)];

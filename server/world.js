@@ -1,15 +1,15 @@
 // The world without any network: places, who is in them, and one step of time for all. server.js connects it to browsers; the tests drive it by hand.
-import { Fight, WEAPONS, RULES, plain, PRIVATE } from "../combat.js"; import { advance as step, QUANTUM } from "../shared/fixed.js";
+import { Fight, WEAPONS, RULES, WANES, plain, PRIVATE } from "../combat.js"; import { LASTING, ADDING } from "../powers.js"; import { advance as step, QUANTUM } from "../shared/fixed.js";
 import { motionSamples } from "./motion.js";
 import { newMover, packTurn, unpackTurn, UNIT } from "../shared/move.js"; import { MAPS, spawn, free } from "../shared/maps.js";
 import { readFileSync } from "node:fs"; import { WORN } from "../growth.js"; import { pack } from "../shared/looks.js";
-import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP } from "../growth.js";
+import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Den } from "./den.js"; import { DOORS, byDoor, byLadder, byStairs } from "../shared/doors.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP, BAG, clean } from "../growth.js";
 
 const LEAD = 1, DRIFT = 1.02;               // a player's steps may bunch up by 1 s of movement (a hiccup in the line), and clocks may differ by 2 %. More than that is dropped
 const SILENT = 1, SIGHT = 40, REACH = 30, MEMORY = 600, EMPTY = 30, SAVE = 30;   // s without steps before somebody in mid-air is let down; m to pick a target; m to look at somebody's gear; s a name and spot are remembered; s an empty copy is kept; s between two saves
 const CLOSE = 25, STILL = 10;       // whoever is further away than so many m is told only every 3rd tick; whoever stands still only every 10th
 const LOOKS = JSON.parse(readFileSync(new URL("../public/looks.json", import.meta.url), "utf8")), START = "1,2,3,4";      // the starting outfit, until the rules have a slot for each piece
-const FAR = 170, SIGNS = ["brace", "lit", "safe", "dim", "daze", "open"];      // enemies and villagers further away than so many m aren't told at all: nobody could see them; what wears off and is shown to all
+const FAR = 170, SIGNS = WANES.filter(k => k !== "free" && k !== "breath").concat("bleed", "burn");      // enemies and villagers further away than so many m aren't told at all: nobody could see them; what wears off and is shown to all
 const KEEPS = new Set(["xp", "level", "got", "grown", "worn"]), HEAR = 30, WORDS = 5, BREATH = 1.5, LONGEST = 200;   // m your voice carries; that many lines at once, then one every so many s; letters in a line
 const SEXES = ["m", "f"], own = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 export const cleanText = s => (typeof s === "string" ? s : "").normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, LONGEST).trim();      // no line breaks, nothing invisible, nothing that turns the writing round
@@ -41,34 +41,34 @@ class Player {
   }
 }
 
-const signs = u => Object.fromEntries(SIGNS.filter(k => u[k] > 0).map(k => [k, +u[k].toFixed(2)])), wounds = u => u.marks?.map(m => m.kind) ?? [];
+const signs = u => Object.fromEntries(SIGNS.filter(k => u[k] > 0).map(k => [k, +u[k].toFixed(2)])), spot = q => q ? [q.x, q.y, q.z].map(n => +n.toFixed(2)).join() : null;      // spot: where a snare lies or the floor burns
 
 export class Place {
-  constructor(id, kind, members, rnd) { const k = KINDS[kind]; Object.assign(this, { id, kind, members, map: MAPS[k.map], mapName: k.map, rnd, players: new Set(), n: 0, tick: 0, emptied: 0, said: new Map(), close: CLOSE }); this.fight = new Fight({ alone: false, grows: true, rnd, foes: k.foes, start: this.map.start, map: this.map, away: k.away }); this.folk = new Folk(this.fight, k.folk); this.units = this.fight.units; for (const u of this.units.values()) u.told = this.look(u); }
+  constructor(id, kind, members, rnd, floor = null) { const k = KINDS[kind], name = floor?.name ?? k.map, map = floor?.map ?? MAPS[k.map]; Object.assign(this, { id, kind, members, floor, map, mapName: name, rnd, players: new Set(), n: 0, tick: 0, emptied: 0, said: new Map(), close: CLOSE }); this.fight = floor ? new Den({ rnd, foes: floor.foes, start: map.start, map, exits: [floor.down, ...(floor.up.stairs ? [floor.up] : [])] }) : new Fight({ alone: false, grows: true, rnd, foes: k.foes, start: map.start, map, away: k.away }); this.folk = new Folk(this.fight, k.folk); this.units = this.fight.units; for (const u of this.units.values()) u.told = this.look(u); }
   freeId() { do this.n = this.n % 59999 + 1; while (this.units.has(this.n)); return this.n; }                      // players 1 to 59999, enemies from 60000 (combat.js)
-  look(u) { return { hp: u.hp, weapon: u.weapon, shield: u.shield ?? null, state: u.state, gone: u.gone, sex: u.sex, name: u.name, level: u.level, max: u.max, wears: !u.player ? u.wears ?? "" : WORN.includes("chest") ? pack(u.gear, LOOKS) : START }; }       // what everybody may know about somebody
-  card(u) { const S = u.player?.S; return { id: u.id, team: u.team, ...own(this.look(u)), ...signs(u), ...(u.marks?.length ? { marks: wounds(u) } : {}), x: u.x, y: u.y, z: S ? S.z : this.map.gz(u.x, u.y), h: u.h }; }
+  look(u) { return { hp: Math.ceil(u.hp), ...(u.pw ? { shell: Math.ceil(u.shell), trap: spot(u.snare), coals: u.fires.map(spot).join(";") } : {}), weapon: u.weapon, shield: u.shield ?? null, state: u.state, gone: u.gone, sex: u.sex, name: u.name, level: u.level, max: u.max, wears: !u.player ? u.wears ?? "" : WORN.includes("chest") ? pack(u.gear, LOOKS) : START, ...(u.beast ? { beast: u.beast, down: u.down ?? null, roof: u.roof } : {}) }; }       // what everybody may know about somebody
+  card(u) { const S = u.player?.S; return { id: u.id, team: u.team, ...own(this.look(u)), ...signs(u), x: u.x, y: u.y, z: S ? S.z : this.map.gz(u.x, u.y), h: u.h }; }
   tell(o, but) { const s = JSON.stringify(o); for (const p of this.players) if (p !== but) p.send(s); }
 
   add(p, at, now) {
     p.place = this; p.S = newMover(at); p.queue.length = 0; p.held = false; p.heard = now; p.epoch = p.epoch + 1 & 255; p.last = {}; p.at = undefined;
     const u = p.unit = this.fight.add({ id: p.id = this.freeId(), name: p.name, sex: p.sex, weapon: p.weapon, x: at.x, y: at.y, h: at.h, player: p, saved: p.grown }); if (p.hp > 0) u.hp = Math.min(p.hp, u.max); if (!p.grown && Object.hasOwn(WEAPONS, p.weapon) && p.weapon !== u.weapon) { this.fight.wield(u, p.weapon); this.fight.events = this.fight.events.filter(e => e.who !== u); }
     for (const k in p.cool?.left) { const left = p.cool.left[k] - (now - p.cool.at); if (left > 0) u.cool[k] = left; } for (const f of this.fight.foes) { const q = f.loot && !f.gone && p.piles?.find(([m]) => m === f.loot); if (q) f.loot.set(u, q[1]); } p.piles = p.piles?.filter(q => !this.fight.foes.some(f => f.loot === q[0]));      // a reload neither makes abilities ready nor loses what still lies there
-    u.told = this.look(u); this.players.add(p);
-    p.send(JSON.stringify({ type: "place", close: this.close, epoch: p.epoch, kind: this.kind, map: this.mapName, id: p.id, tick: this.tick, units: [...this.units.values()].map(v => this.card(v)) })); this.tell({ type: "enter", unit: this.card(u) }, p); p.fresh = true; p.cools = {}; p.piled = new Map(); this.self(p); this.piles();
+    u.told = this.look(u); this.players.add(p); if (this.delve) this.delve.inside++;
+    p.send(JSON.stringify({ type: "place", close: this.close, epoch: p.epoch, kind: this.kind, map: this.mapName, ...(this.floor ? { floor: { place: this.floor.place, seed: this.floor.seed, floor: this.floor.floor } } : {}), id: p.id, tick: this.tick, units: [...this.units.values()].map(v => this.card(v)) })); this.tell({ type: "enter", unit: this.card(u) }, p); p.fresh = true; p.cools = {}; p.own = {}; p.fleet = 1; p.piled = new Map(); this.self(p); this.piles();
   }
-  remove(p, now) { if (!this.players.delete(p)) return; const u = p.unit; Object.assign(p, { hp: u.hp, weapon: u.weapon, grown: save(u), cool: { at: now, left: { ...u.cool } }, piles: [...this.fight.foes.filter(f => f.loot?.has(u)).map(f => [f.loot, f.loot.get(u), now]), ...(p.piles ?? []).filter(q => now - q[2] < 90)] }); this.fight.remove(u); this.said.delete(p.id); this.tell({ type: "leave", id: p.id }); p.place = p.unit = null; if (!this.players.size) this.emptied = now; }
+  remove(p, now) { if (!this.players.delete(p)) return; if (this.delve && !--this.delve.inside) this.delve.emptied = now; const u = p.unit; Object.assign(p, { hp: u.hp, weapon: u.weapon, grown: save(u), cool: { at: now, left: { ...u.cool } }, piles: [...this.fight.foes.filter(f => f.loot?.has(u)).map(f => [f.loot, f.loot.get(u), now]), ...(p.piles ?? []).filter(q => now - q[2] < 90)] }); this.fight.remove(u); this.said.delete(p.id); this.tell({ type: "leave", id: p.id }); p.place = p.unit = null; if (!this.players.size) this.emptied = now; }
   putAt(p, at) { p.S = newMover(at); p.queue.length = 0; p.epoch = p.epoch + 1 & 255; Object.assign(p.unit, { x: at.x, y: at.y, h: at.h }); p.send(JSON.stringify({ type: "moved", epoch: p.epoch, x: at.x, y: at.y, z: at.z, h: at.h })); }
 
   // what a player may ask of the rules. Everything is checked here: the browser only asks
   ask(p, m) { const F = this.fight, u = p.unit, t = m.id == null ? null : F.find(m.id); p.last = {};       // whatever comes of it, the answer is sent again
-    if (m.type === "target") { if (m.id == null) F.target(u, null); else if (t && t !== u && !t.gone && Math.hypot(t.x - u.x, t.y - u.y) < SIGHT) F.target(u, t); }
+    if (m.type === "target") { if (m.id == null) F.target(u, null); else if (t && t !== u && !t.gone && (Math.hypot(t.x - u.x, t.y - u.y) < SIGHT || F.friends(u).includes(t))) F.target(u, t); }      // the others of your group however far they are: you pick them from the list
     if (m.type === "attack") F.attack(u, m.on === true && !!u.target);
     if (m.type === "wield" && u.hp > 0) { F.wield(u, m.weapon); p.weapon = u.weapon; }
     if ((m.type === "seen" || m.type === "use") && Number.isFinite(m.at)) u.late = Math.max(0, Math.min(RULES.parry.late, this.tick*TICK - m.at));      // what this player sees happened so long ago
     if (m.type === "use") this.press(p, m.skill);
-    if (m.type === "learn") F.learn(u, m.skill); if (m.type === "unlearn") F.unlearn(u); if (m.type === "grab" && t) F.grab(u, t, m.what); if (m.type === "equip") F.equip(u, m.slot); if (m.type === "unequip") F.unequip(u, m.slot); if (m.type === "discard") F.discard(u, m.slot);
-    if (m.type === "cheat" && this.cheat) { if (Array.isArray(m.at) && m.at.every(Number.isFinite)) { const [x, y, h = 0] = m.at; this.putAt(p, { x, y, z: this.map.floorAt(x, y, this.map.gz(x, y) + .3), h }); } while (u.level < Math.min(TOP, +m.level || 1)) F.gain(u, need(u.level) - u.xp); }      // only on test servers
+    if (m.type === "learn") F.learn(u, m.panes); if (m.type === "unlearn") F.unlearn(u, m.panes); if (m.type === "glass") F.pane(u, m.frame, m.slot ?? null); if (m.type === "bar") F.bar(u, m.slot, m.skill ?? null); if (m.type === "grab" && t) F.grab(u, t, m.what); if (m.type === "equip") F.equip(u, m.slot); if (m.type === "unequip") F.unequip(u, m.slot); if (m.type === "discard") F.discard(u, m.slot);
+    if (m.type === "cheat" && this.cheat) { if (Array.isArray(m.at) && m.at.every(Number.isFinite)) { const [x, y, h = 0] = m.at; this.putAt(p, { x, y, z: this.map.floorAt(x, y, this.map.gz(x, y) + .3), h }); } if (m.hp > 0 && u.hp > 0) u.hp = Math.min(u.max, +m.hp); while (u.level < Math.min(TOP, +m.level || 1)) F.gain(u, need(u.level) - u.xp); for (const i of Array.isArray(m.give) ? m.give : []) if (clean(i) && u.bag.length < BAG) { u.bag.push(clean(i)); if (!m.quiet) F.say("got", { to: u, coins: 0, things: [clean(i)] }); } if (m.hp > 0) u.hp = Math.min(u.pw.top(), Math.round(+m.hp)); if (m.cool) u.cool = {}; }      // only on test servers
     // looking at somebody's gear: only players, only nearby, and only what they wear; bag, coins and skills stay their own business
     if (m.type === "inspect" && t?.player && t !== u && this.tick - (p.peeked ?? -9) > 4) { p.peeked = this.tick; if (Math.hypot(t.x - u.x, t.y - u.y) < REACH) p.send(JSON.stringify({ type: "inspected", id: t.id, gear: t.gear })); }
     if (m.type === "revive") F.revive(u); }
@@ -80,8 +80,10 @@ export class Place {
 
   // what only the player may know: level, things, skills; when each ability is ready; what lies on the bodies for them
   self(p) {
-    const u = p.unit; if (p.fresh) { p.fresh = false; p.send(JSON.stringify({ type: "self", level: u.level, xp: u.xp, coins: u.coins, learned: [...u.learned], gear: u.gear, bag: u.bag })); }
+    const u = p.unit; if (p.fresh) { p.fresh = false; p.send(JSON.stringify({ type: "self", level: u.level, xp: u.xp, coins: u.coins, learned: [...u.learned], glass: u.glass, bar: u.bar, gear: u.gear, bag: u.bag })); }
     let odd = false; for (const k of new Set([...Object.keys(u.cool), ...Object.keys(p.cools)])) if (Math.abs((u.cool[k] ?? 0) - Math.max(0, (p.cools[k] ?? 0) - TICK)) > .06) odd = true; p.cools = { ...u.cool }; if (odd) p.send(JSON.stringify({ type: "cool", cool: Object.fromEntries(Object.entries(u.cool).map(([k, v]) => [k, +v.toFixed(2)])) }));      // the page counts down by itself; only surprises are told
+    const o = u.own, was = p.own ?? {}, now = {}; odd = false; for (const k of LASTING) { now[k] = o[k]; if (Math.abs(o[k] - Math.max(0, (was[k] ?? 0) - TICK)) > .06) odd = true; } for (const k of ADDING) { now[k] = o[k]; if (o[k] !== (was[k] ?? 0)) odd = true; } now.long = o.slow?.t ?? 0; now.worn = +o.worn.toFixed(3); if (now.long > (was.long ?? 0) || (!now.long && was.long) || now.worn !== (was.worn ?? 0)) odd = true; p.own = now; if (odd) p.send(JSON.stringify({ type: "own", ...Object.fromEntries(Object.entries(now).filter(([, v]) => v).map(([k, v]) => [k, +v.toFixed(2)])) }));      // the same for what works on you alone
+    const fleet = +(u.pw.run()).toFixed(3); if (fleet !== (p.fleet ?? 1)) { p.fleet = fleet; p.send(JSON.stringify({ type: "fleet", fleet })); } p.S.fleet = fleet;      // how fast you walk: from here on for both sides
   }
   piles() { const now = new Map(); for (const f of this.fight.foes) if (f.loot && !f.gone) for (const [u, pile] of f.loot) { const p = u.player; if (!now.has(p)) now.set(p, new Map()); now.get(p).set(f.id, JSON.stringify(pile)); }
     for (const p of this.players) { const a = now.get(p) ?? new Map(), b = p.piled; if (!a.size && !b.size) continue; for (const [id, s] of a) if (b.get(id) !== s) p.send(`{"type":"pile","id":${id},"pile":${s}}`); for (const id of b.keys()) if (!a.has(id)) p.send(`{"type":"pile","id":${id},"pile":null}`); p.piled = a; } }
@@ -101,10 +103,10 @@ export class Place {
   step(now, elapsed) {
     this.tick++; const out = [], F = this.fight;
     for (const p of this.players) { p.run(now, elapsed, this.map, out); const u = p.unit, S = p.S; u.x = S.x; u.y = S.y; u.z = S.z; u.h = S.h; u.speed = S.speed; u.air = S.air; if (p.held) { p.held = false; this.press(p, "parry"); } }
-    this.folk.step(TICK); const news = []; for (const e of F.step(TICK)) { if (e.type === "revive") this.putAt(e.who.player, spawn(this.map, this.rnd, e.who.player.S)); const p = (e.type === "note" || e.type === "pay" || e.type === "worn" || e.type === "level" ? e.who : e.to)?.player; if (p && KEEPS.has(e.type)) { p.fresh = true; if (e.type !== "xp") p.keptAt = Math.min(p.keptAt, now - SAVE + 2); }      // something worth saving soon
+    this.folk.step(TICK); const news = []; for (const e of F.step(TICK)) { if (e.type === "revive") this.putAt(e.who.player, spawn(this.map, this.rnd, e.who.player.S)); const p = (e.type === "note" || e.type === "pay" || e.type === "worn" || e.type === "level" || e.type === "wind" ? e.who : e.to)?.player; if (p && KEEPS.has(e.type)) { p.fresh = true; if (e.type !== "xp") p.keptAt = Math.min(p.keptAt, now - SAVE + 2); }      // something worth saving soon
       if (e.type === "note") p.send(JSON.stringify(plain(e))); else if (PRIVATE.has(e.type)) (p.news ??= []).push(plain(e)); else news.push(plain(e)); }
     for (const u of this.units.values()) { const is = this.look(u), d = {}; let any = false; for (const k in is) if (is[k] !== u.told[k]) { d[k] = is[k]; any = true; }
-      for (const k of SIGNS) { const v = u[k] > 0 ? u[k] : 0, t = u.timed ??= {}; if (Math.abs(v - Math.max(0, (t[k] ?? 0) - TICK)) > .06) { d[k] = +v.toFixed(2); any = true; } t[k] = v; } if (u.marks) { const w = wounds(u), s = w.join(); if (s !== (u.wounds ?? "")) { u.wounds = s; d.marks = w; any = true; } } if (any) { u.told = is; news.push({ type: "unit", id: u.id, ...d }); } }
+      for (const k of SIGNS) { const v = u[k] > 0 ? u[k] : 0, t = u.timed ??= {}; if (Math.abs(v - Math.max(0, (t[k] ?? 0) - TICK)) > .06) { d[k] = +v.toFixed(2); any = true; } t[k] = v; } if (any) { u.told = is; news.push({ type: "unit", id: u.id, ...d }); } }
     const t = this.tick*Math.round(TICK/UNIT) >>> 0; for (const f of F.foes) if (!f.gone) out.push({ id: f.id, t, x: f.x, y: f.y, z: this.map.gz(f.x, f.y) - f.sink*f.sink*.55, turn: packTurn(f.h), want: 0, air: false, back: false, go: f.speed > .12 });
     for (const f of F.folk) out.push({ id: f.id, t, x: f.x, y: f.y, z: this.map.gz(f.x, f.y), turn: packTurn(f.h), want: 0, air: false, back: false, go: f.speed > .12 });
     this.piles(); for (const p of this.players) { this.self(p); if (p.news) { p.send(JSON.stringify({ type: "news", tick: this.tick, news: p.news })); p.news = null; } }
@@ -116,8 +118,8 @@ export class Place {
 }
 
 export class World {
-  constructor({ rnd = Math.random, store = null, close = CLOSE, cheat = false } = {}) { this.cheat = cheat; this.rnd = rnd; this.close = close; this.store = store; this.places = new Map(); this.players = new Map(); this.memory = new Map(); this.count = 0; this.strangers = 0; this.now = null; this.time = 0; this.groups = new Groups(this); this.open("island"); }
-  open(kind, members = null) { const place = new Place(`${kind}-${++this.count}`, kind, members, this.rnd); place.emptied = this.time; place.close = this.close; place.cheat = this.cheat; place.fight.share = (f, harm) => this.groups.share(f, harm, place.fight.players); this.places.set(place.id, place); return place; }
+  constructor({ rnd = Math.random, store = null, close = CLOSE, cheat = false, crypts = null } = {}) { this.crypts = crypts; this.building = new Map(); this.cheat = cheat; this.rnd = rnd; this.close = close; this.store = store; this.places = new Map(); this.players = new Map(); this.memory = new Map(); this.count = 0; this.strangers = 0; this.now = null; this.time = 0; this.groups = new Groups(this); this.open("island"); }
+  open(kind, members = null, floor = null) { const place = new Place(`${kind}-${++this.count}`, kind, members, this.rnd, floor); place.emptied = this.time; place.close = this.close; place.cheat = this.cheat; place.fight.share = (f, harm) => this.groups.share(f, harm, place.fight.players); place.fight.friends = u => this.groups.friends(u.player, place); this.places.set(place.id, place); return place; }
   find(kind, key) { for (const p of this.places.values()) if (p.kind === kind && (!p.members || p.members.has(key))) return p; return this.open(kind, KINDS[kind].shared ? null : new Set([key])); }
   freeName(wish, me) { const taken = new Set([...this.players.values()].filter(p => p !== me).map(p => p.name.toLowerCase())), free = n => !taken.has(n.toLowerCase()) && !this.store?.taken(n, me?.saved), base = cleanName(wish); if (!base) { let n; do n = `Traveller ${++this.strangers}`; while (!free(n)); return n; } let n = base; for (let i = 2; !free(n); i++) n = `${base.slice(0, 13).trim()} ${i}`; return n; }
 
@@ -159,12 +161,39 @@ export class World {
     say([...p.place.players].filter(q => Math.hypot(q.S.x - p.S.x, q.S.y - p.S.y) <= HEAR), "near");
   }
   // to another place. The island remembers where you stood
-  go(p, kind) { if (!Object.hasOwn(KINDS, kind) || p.place.kind === kind || p.unit.hp <= 0) return false; const { x, y, z, h } = p.S; if (KINDS[p.place.kind].shared) p.home = { x, y, z, h }; p.place.remove(p, this.time); const place = this.find(kind, p.key); place.add(p, KINDS[kind].shared && p.home ? p.home : spawn(place.map, this.rnd), this.time); return true; }
+  go(p, kind, to) {
+    if (p.place.floor && kind === p.place.kind) { this.stairs(p, to < 0 ? -1 : 1); return true; }
+    if (!Object.hasOwn(KINDS, kind) || p.place.kind === kind || p.unit.hp <= 0) return false; if (KINDS[kind].floors) { this.enter(p, kind); return true; }
+    if (p.place.floor && (p.place.floor.floor > 1 || !byLadder(p.place.floor.up, p.S) && byStairs(p.place.floor.up, p.S) < 2)) return false;      // out of the crypts only the way one came in leads: the stairs, or in other places the ladder
+    const { x, y, z, h } = p.S; if (KINDS[p.place.kind].shared) p.home = { x, y, z, h }; p.place.remove(p, this.time); const place = this.find(kind, p.key); place.add(p, KINDS[kind].shared && p.home ? p.home : spawn(place.map, this.rnd), this.time); return true; }
+
+  // down into the crypts: to the copy somebody of your group is in, or your own of a while ago, or a new one. That one has to be built first, so this takes a moment
+  async enter(p, kind) {
+    const door = DOORS[kind], note = text => p.send(JSON.stringify({ type: "note", text })), can = () => this.players.get(p.key) === p && p.place && KINDS[p.place.kind].shared && p.unit.hp > 0 && byDoor(door, p.S, .5); if (!this.crypts || p.entering || !can()) return false; p.entering = true;
+    try {
+      let place = this.copyFor(p, kind);
+      if (!place) { const side = this.groups.of.get(p.key) ?? p.key; let b = this.building.get(side); if (!b) { b = this.crypts.take(kind, 1).then(floor => { const delve = { kind, seed: floor.seed, members: new Set(), floors: new Map(), inside: 0, emptied: this.time }, q = this.found(delve, floor); delve.floors.set(1, Promise.resolve(q)); return q; }).finally(() => this.building.delete(side)); this.building.set(side, b); } place = await b; if (!can()) return false; }
+      place.members.add(p.key); p.home = { ...door.out, z: MAPS.island.floorAt(door.out.x, door.out.y, MAPS.island.gz(door.out.x, door.out.y) + .3) }; p.place.remove(p, this.time); place.add(p, spawn(place.map, this.rnd), this.time); this.ahead(place); return true;
+    } catch (e) { console.error("crypt:", e.message); note("The way down is blocked. Try again in a moment."); return false; } finally { p.entering = false; }
+  }
+  // which crypt: the one your group is in now, or one you or they have been in. It is always entered from the top
+  copyFor(p, kind) { const mates = new Set(this.groups.of.get(p.key)?.members.map(o => o.key).filter(k => k !== p.key)), all = [...this.places.values()].filter(q => q.kind === kind && q.floor.floor === 1 && (q.members.has(p.key) || [...mates].some(k => q.members.has(k)))), rank = q => ([...mates].some(k => this.players.get(k)?.place?.delve === q.delve) ? 2 : 0) + (q.members.has(p.key) ? 1 : 0); return all.sort((a, b) => rank(b) - rank(a))[0] ?? null; }
+  // a delve is one crypt with all its floors: the same dice, the same people, and it is forgotten as a whole
+  found(delve, floor) { const q = this.open(delve.kind, delve.members, floor); q.delve = delve; return q; }
+  floorOf(delve, n) { let b = delve.floors.get(n); if (!b) { b = this.crypts.take(delve.kind, n, delve.seed).then(floor => this.found(delve, floor)); delve.floors.set(n, b); b.catch(() => delve.floors.delete(n)); } return b; }
+  ahead(place) { const n = place.floor.floor + 1; if (n <= DOORS[place.kind].deep) this.floorOf(place.delve, n).catch(e => console.error("crypt:", e.message)); }      // the next floor is built while you are still on this one
+  async stairs(p, to) {
+    const from = p.place, F = from.floor, n = F.floor + to; if (p.entering || p.unit.hp <= 0 || n < 1 || n > DOORS[from.kind].deep || byStairs(to > 0 ? F.down : F.up, p.S) < 2) return false; p.entering = true;
+    try {
+      const place = await this.floorOf(from.delve, n); if (this.players.get(p.key) !== p || p.place !== from || p.unit.hp <= 0) return false;
+      from.remove(p, this.time); place.add(p, spawn(place.map, this.rnd, null, to > 0 ? place.map.start : place.floor.below), this.time); this.ahead(place); return true;
+    } catch (e) { console.error("crypt:", e.message); p.send(JSON.stringify({ type: "note", text: "The stairs are blocked. Try again in a moment." })); return false; } finally { p.entering = false; }
+  }
 
   // your steps, in order. false = nonsense, hang up
   steps(p, m) { if (m.epoch !== p.epoch) return true; if (p.queue.length + m.steps.length > 600) return false; let seq = m.first; for (const c of m.steps) { if (seq > (p.queue.at(-1)?.seq ?? p.ack)) { c.seq = seq; p.queue.push(c); } seq++; } return true; }
   ask(p, m) {
-    if (m.type === "go") this.go(p, m.kind); else if (m.type === "talk") this.talk(p, m); else if (m.type === "group") this.groups.ask(p, m); else if (m.type === "call") { if (cleanName(m.name)) p.name = p.unit.name = this.freeName(m.name, p); this.keep([p]); } else if (m.type === "look") { if (SEXES.includes(m.sex)) p.sex = p.unit.sex = m.sex; } else p.place.ask(p, m);
+    if (m.type === "go") this.go(p, m.kind, m.to); else if (m.type === "talk") this.talk(p, m); else if (m.type === "group") this.groups.ask(p, m); else if (m.type === "call") { if (cleanName(m.name)) p.name = p.unit.name = this.freeName(m.name, p); this.keep([p]); } else if (m.type === "look") { if (SEXES.includes(m.sex)) p.sex = p.unit.sex = m.sex; } else p.place.ask(p, m);
   }
-  step(now) { const elapsed = this.now === null ? TICK : Math.max(0, now - this.now); this.now = this.time = now; for (const place of this.places.values()) { if (place.players.size) place.step(now, elapsed); else if (place.members && now - place.emptied > EMPTY) this.places.delete(place.id); } const due = [...this.players.values()].filter(p => now - p.keptAt > SAVE); if (due.length) this.keep(due); if (this.memory.size) for (const [k, m] of this.memory) if (m.until < now) { this.memory.delete(k); this.groups.forget(k); } this.groups.step(now); }
+  step(now) { const elapsed = this.now === null ? TICK : Math.max(0, now - this.now); this.now = this.time = now; for (const place of this.places.values()) { if (place.players.size) place.step(now, elapsed); else if (place.members && (place.delve ? !place.delve.inside && now - place.delve.emptied > KINDS[place.kind].keeps : now - place.emptied > EMPTY)) { this.places.delete(place.id); if (place.floor && ![...this.places.values()].some(q => q.mapName === place.mapName)) delete MAPS[place.mapName]; } } const due = [...this.players.values()].filter(p => now - p.keptAt > SAVE); if (due.length) this.keep(due); if (this.memory.size) for (const [k, m] of this.memory) if (m.until < now) { this.memory.delete(k); this.groups.forget(k); } this.groups.step(now); }
 }

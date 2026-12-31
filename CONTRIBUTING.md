@@ -15,7 +15,7 @@ Good to have you here. This page tells you how to start, what fits the game and 
 - Run the tests (below). Look at the page yourself too, tests don't see everything.
 
 ## What fits the game
-- **It is always dusk.** Dark, but you can always see where you are. Light comes from something: a lantern, a window, mushrooms.
+- **It is always dusk.** Dark, but you can always see where you are. Light comes from something: a fire, a window, mushrooms.
 - **Hand-painted look**, like games from around 2005: clear shapes, painted light and wear. No photos as textures, no noise as a pattern, no realistic people.
 - **Finish one thing before the next.** Rather one creature that looks right than five drafts.
 - **Creatures** are scary, not goofy. One body gets many versions: new paint, another size, other parts.
@@ -26,13 +26,17 @@ Good to have you here. This page tells you how to start, what fits the game and 
 ## Where things are
 | What | Where |
 |---|---|
-| The rules: fighting, levels, loot | `combat.js`, `growth.js` |
-| Drawing the world and the figures | `main.js`, `village.js`, `nature.js`, `chars.js`, `shaders.js` |
-| Windows, bars, map, menu | `hud.js`, `panels.js`, `map.js`, `menu.js` and the `.css` files next to them |
+| The rules: fighting, levels, loot, the window of glass | `combat.js`, `growth.js`, `powers.js`, `tree.js` |
+| Drawing the world and the figures | `main.js`, `village.js`, `nature.js`, `chars.js`, `shaders.js`; in the crypts `crypt/play.js` |
+| Windows, bars, tips | `ui/`. It knows no game; `screen.js` tells it what to show |
+| Map, menu, chat, group | `map.js`, `atlas.js`, `menu.js`, `talk.js`, `group.js` |
+| What abilities look and sound like | `deeds.js`, `fx.js` |
+| Sounds | `sound.js` plays them, `hearing.js` does steps, voices and surroundings, `public/snd.json` says where each one is in `public/snd.ogg` |
 | Server, and what it shares with the browser | `server/`, `shared/`, explained in [NETWORK.md](NETWORK.md) |
-| Dungeon plans: sizes, floors, moods | `dungeons/early/plans.js` |
-| Who lives in a dungeon, and what they do | `dungeons/early/dens.js`, `dungeons/early/life.js` |
-| Creatures: sizes, speeds, pictures | `dungeons/versions.js` |
+| Dungeon plans: sizes, floors, moods | `crypt/early/plans.js` |
+| Who lives in a dungeon, and where | `crypt/early/dens.js`, `crypt/early/routes.js` |
+| Creatures: sizes, speeds, pictures; how strong | `crypt/versions.js`; `shared/creatures.js` |
+| The places that are not in the game yet | `dungeons/`, a page of its own with a copy of the same code. Change both |
 
 Good to know:
 - The browser and the server must agree on every step. A change in `shared/` changes both, so start the server again afterwards.
@@ -44,11 +48,13 @@ Good to know:
 bun run test      # the rules and the server
 ./alltests.sh     # plays the game in real browsers; needs Node, Google Chrome and the page running
 ```
-The dungeons have no tests in here yet. Walk through a few floors of each place, with different numbers for `seed`, and keep the browser's console open.
+The workshop in `dungeons/` has no tests. Walk through a few floors of each place, with different numbers for `seed`, and keep the browser's console open.
+
+Changed where creatures live or how strong they are? `bun tools/walk.mjs 1-12 3` lets a character of the computer walk through twelve crypts on floor 3 and says how long the empty stretches are and how often it dies.
 
 ## What must stay out
 - Anything from other games: pictures, sounds, models, maps, names. Looking at them to learn is fine, copying is not.
-- Work of others, unless its licence allows it (CC0 is easiest). Then name it in the README under "Made with".
+- Work of others, unless its licence allows it (CC0 is easiest). Then name it in the README under "Made with", sounds in `docs/SOUNDS.md`.
 - Passwords, keys, `.env` files, saved characters (`data/`) and private details of anybody.
 - Single files over 50 MB.
 

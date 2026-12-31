@@ -192,7 +192,7 @@ el("use").onclick = () => {
     el("saved").textContent = "Could not save your zoom in this browser.";
     return;
   }
-  location.assign("/");
+  location.assign("/?port=5326");
 };
 addEventListener("keydown", (ev) => {
   if (!ready || ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.tagName === "SELECT") return;

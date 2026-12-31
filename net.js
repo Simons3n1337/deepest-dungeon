@@ -108,6 +108,7 @@ export class Net {
   hear(m) {
     if (m.type === "welcome") { this.who.key = m.key; this.who.name = m.name; this.known = true; this.tries = 0; this.own.seq = 0; this.on.welcome?.(m); this.beat = setInterval(() => this.post(`{"type":"ping","n":${this.now()}}`), 2000); }
     else if (m.type === "pong") this.ping = this.now() - m.n;
+    else if (m.type === "place" && !MAPS[m.map]) { this.ready = false; this.on.away?.(m); }      // a place that this page cannot show: another page does (doorway.js)
     else if (m.type === "place") { this.id = m.id; this.edge = m.close ?? 25; this.people.clear(); this.world = new Clock(); for (const u of m.units) if (u.id !== m.id) this.meet(u); const me = m.units.find(u => u.id === m.id); this.own.reset(m.epoch, { x: me.x, y: me.y, z: me.z, h: me.h }, MAPS[m.map]); this.ready = true; this.set("here"); this.on.place?.(m, me); }
     else if (m.type === "enter") { this.meet(m.unit); this.on.enter?.(m.unit); }
     else if (m.type === "leave") { this.people.delete(m.id); this.on.leave?.(m.id); }

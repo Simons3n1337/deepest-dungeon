@@ -7,7 +7,7 @@ export class Groups {
   note(p, text) { p?.send(JSON.stringify({ type: "note", text, talk: true })); }
   online(key) { return this.world.players.get(key); }
   tell(g, text) { for (const m of g.members) this.note(this.online(m.key), text); }
-  entry(p) { return { key: p.key, name: p.name, sex: p.sex, level: p.unit.level, hp: p.unit.hp, max: p.unit.max, away: null }; }
+  entry(p) { return { key: p.key, name: p.name, sex: p.sex, level: p.unit.level, hp: Math.ceil(p.unit.hp), max: p.unit.max, panes: p.unit.panes, away: null }; }
   ask(p, m) { const DO = { invite: this.invite, accept: this.accept, decline: this.decline, leave: this.leave, kick: this.kick, lead: this.hand, point: this.point }; if (typeof m.do === "string" && Object.hasOwn(DO, m.do)) DO[m.do].call(this, p, m); }
 
   invite(p, m) {
@@ -31,6 +31,9 @@ export class Groups {
   out(g, key, text, own) { g.members = g.members.filter(o => o.key !== key); this.of.delete(key); this.note(this.online(key), own); this.tell(g, text); if (g.members.length < 2) { this.tell(g, "The group has broken up."); for (const o of g.members) this.of.delete(o.key); g.members = []; return; } if (g.lead === key) this.next(g); }
   next(g) { const q = g.members.find(o => o.key !== g.lead && this.online(o.key)) ?? g.members.find(o => o.key !== g.lead); if (!q) return; g.lead = q.key; this.tell(g, `${q.name} leads the group now.`); }
 
+  // the others of somebody's group who are in the same place
+  friends(p, place) { const g = p && this.of.get(p.key), L = []; if (g) for (const o of g.members) { const q = o.key !== p.key && this.online(o.key); if (q && q.place === place && q.unit) L.push(q.unit); } return L; }
+
   // Who is rewarded for an enemy, for Fight's `share`: what a group did counts as done together and is divided equally among its living members nearby, whoever struck the blows.
   // Somebody outside the group is still paid by their own damage. Everybody on the list also gets their own things.
   share(f, harm, players) {
@@ -42,9 +45,9 @@ export class Groups {
   away(p) { this.look(p.key); const o = this.of.get(p.key)?.members.find(o => o.key === p.key); if (o) o.away = this.world.time; const a = this.asked.get(p.key); if (a) { this.asked.delete(p.key); this.note(this.online(a.by), `${p.name} is gone.`); } }
   back(p) { const o = this.of.get(p.key)?.members.find(o => o.key === p.key); if (o) o.away = null; }
   forget(key) { const g = this.of.get(key); if (g) this.out(g, key, `${g.members.find(o => o.key === key).name} is no longer in the group.`, ""); }
-  look(key) { const p = this.online(key), o = p?.unit && this.of.get(key)?.members.find(o => o.key === key); if (o) Object.assign(o, { name: p.name, sex: p.sex, level: p.unit.level, hp: p.unit.hp, max: p.unit.max }); }
+  look(key) { const p = this.online(key), o = p?.unit && this.of.get(key)?.members.find(o => o.key === key); if (o) Object.assign(o, { name: p.name, sex: p.sex, level: p.unit.level, hp: Math.ceil(p.unit.hp), max: p.unit.max, panes: p.unit.panes }); }
   // what one of them gets to see. id: the number by which the page knows that person, 0 if they are elsewhere
-  view(p) { const g = this.of.get(p.key); return g ? { lead: g.lead === p.key, list: g.members.filter(o => o.key !== p.key).map(o => { const q = this.online(o.key); return { name: o.name, sex: o.sex, level: o.level, hp: o.hp, max: o.max, id: q?.place === p.place ? q.id : 0, away: !q, lead: g.lead === o.key }; }) } : { lead: false, list: [] }; }
+  view(p) { const g = this.of.get(p.key); return g ? { lead: g.lead === p.key, list: g.members.filter(o => o.key !== p.key).map(o => { const q = this.online(o.key); return { name: o.name, sex: o.sex, level: o.level, hp: o.hp, max: o.max, panes: o.panes, id: q?.place === p.place ? q.id : 0, away: !q, lead: g.lead === o.key }; }) } : { lead: false, list: [] }; }
   step(now) {
     if (now - this.looked < LOOK) return; this.looked = now; for (const [key, a] of this.asked) if (a.until < now) { this.withdraw(key); this.note(this.online(a.by), `${a.name} did not answer.`); } for (const [k, t] of this.paused) if (t < now) this.paused.delete(k);
     for (const g of new Set(this.of.values())) { for (const o of g.members) this.look(o.key); const l = g.members.find(o => o.key === g.lead); if (l.away !== null && now - l.away > LOST && g.members.some(o => this.online(o.key))) this.next(g); }

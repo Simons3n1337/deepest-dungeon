@@ -1,4 +1,4 @@
-// The shared step: speeds, jump and the rules of the air as in WoW Classic, the same at every frame rate
+// The shared step: speeds, jump and the rules of the air as in WoW Classic (approved on 2026-12-26: "feels good"), the same at every frame rate
 import { test, expect } from "bun:test"; import { step, foresee, newMover, PACE, UNIT, unpackTurn, packTurn, packKeys, unpackKeys } from "../shared/move.js";
 const near = (a, b, e) => Math.abs(a - b) <= e, ok = (name, yes, more = "") => test(name, () => expect(yes ? "as it should be" : String(more)).toBe("as it should be"));
 // a wall across y = 10, 1.2 m high, everything behind it as high as its top; ground ends at x = 20 (12 m deeper)

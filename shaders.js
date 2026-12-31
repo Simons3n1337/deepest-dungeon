@@ -289,6 +289,9 @@ vec3 bump(vec3 n, vec3 tn, float k){ vec3 a = dFdx(P), b = dFdy(P); vec2 u = dFd
 vec3 bumpAt(vec3 n, vec3 tn, float k, vec2 ja, vec2 jb){ vec3 a = dFdx(P), b = dFdy(P); vec2 u = ja*vec2(1., -1.), v = jb*vec2(1., -1.); vec3 bp = cross(b, n), ap = cross(n, a); vec3 T = bp*u.x + ap*v.x, B = bp*u.y + ap*v.y; float s = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); tn = tn*2. - 1.; return normalize(n + (normalize(T*s*tn.x + B*s*tn.y + n*tn.z) - n)*k); }
 #endif
 void main(){
+#ifdef MOUTH
+  { vec2 q = P.xz - MOUTH.xy; if (abs(dot(q, MOUTHA)) < MOUTH.z && abs(dot(q, vec2(-MOUTHA.y, MOUTHA.x))) < MOUTH.w) discard; }      // the shaft of the crypts (mouth.js)
+#endif
   vec3 r = P - eye; float dist = length(r);
 #if defined(PLANT) && !defined(LEAFY) && !defined(HOUSE)
   if (GONE > 0. && ign(gl_FragCoord.xy) >= 1. - GONE*(1. - smoothstep(.14, .34, VC.r))) discard;      // the bare branches in there are painted as dark as the hollow and go with it, the trunk stays
@@ -327,6 +330,9 @@ void main(){
 #endif
 #ifdef HUE
   alb *= HUE;
+#endif
+#ifdef DEEP
+  { float k = smoothstep(DEEP, .25, UPH); alb *= k*k; }      // no light finds its way down a shaft
 #endif
 #ifdef LEAFY
   alb *= mix(vec3(.76, .88, .90), vec3(1.40, 1.26, .78), clamp(VC.b + (TI - .5)*.35, 0., 1.));      // no two boughs quite the same green

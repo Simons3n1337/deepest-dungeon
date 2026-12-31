@@ -42,7 +42,7 @@ export function step(S, c, map) {
   swingLegs(S, dt);
   // speed over the ground. In the air you keep what you jumped with, and keys do nothing; only after a jump on the spot there is one push, at walking speed
   const sn = Math.sin(h), cs = Math.cos(h), ux = len ? (sn*f + cs*s)/len : 0, uy = len ? (cs*f - sn*s)/len : 0, sp = !len ? 0 : c.walk ? PACE.walk : f < 0 ? PACE.back : PACE.run;
-  const ground = () => { S.vx = ux*sp; S.vy = uy*sp; S.back = f < 0; S.free = !len; };
+  const ground = () => { S.vx = ux*sp*(S.fleet ?? 1); S.vy = uy*sp*(S.fleet ?? 1); S.back = f < 0; S.free = !len; };
   if (!S.air) ground(); else if (len && S.free) { S.vx = ux*PACE.walk; S.vy = uy*PACE.walk; S.back = f < 0; S.free = false; }
   // A held key must not hammer a low roof after a head strike. A new
   // press can always try again, and walking into the open restores repeats.
