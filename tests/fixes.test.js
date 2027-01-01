@@ -44,3 +44,8 @@ test("a floor that can't be used is said to whoever asked, and the next one is b
 test("time only counts from when a floor is begun", async () => { const { C, sent } = pretend(); C.late = 60; const a = C.build({ seed: 1 }), b = C.build({ seed: 2 }); expect(await fail(a)).toBe("the floor took too long"); expect(sent.length).toBe(2); C.done({ no: sent[1].no, error: "asked in time" }); expect(await fail(b)).toBe("asked in time"); C.close(); });
 
 test("the big map has a heading, and the pages for looking lead to the game", () => { expect(readFileSync(new URL("../crypt/play.js", import.meta.url), "utf8")).toMatch(/fillAtlas\(\{[^`]*`[^`]*`, floor: `/); for (const f of ["camera.html", "footing.html", "transitions.html", "views/comparison.js"]) expect(readFileSync(new URL("../" + f, import.meta.url), "utf8")).not.toMatch(/port=\d/); });
+test("between two lanterns the shadows stay with one of them", async () => {
+  const { shadowed } = await import("../town.js"), A = { kind: "lantern", d: 6 }, B = { kind: "lantern", d: 5.5 }, fire = { kind: "fire", d: 1 };
+  for (const lamps of [[A, B, fire], [B, fire, A]]) { let hung = shadowed(lamps, null); expect(hung).toBe(B); for (let i = 0; i < 20; i++) { const next = shadowed(lamps, hung); expect(next).toBe(hung); hung = next; } expect(shadowed(lamps, A)).toBe(A); }
+  B.d = 3.9; expect(shadowed([A, B], A)).toBe(B);      // but 2 m nearer wins
+});
