@@ -18,6 +18,7 @@ You need a machine with about 1 GB of free memory, [Bun](https://bun.sh) and a w
    | `DB` | the file with the characters. Keep copies of it: stop the server first, it then saves everybody, and copy the file together with any `-wal` and `-shm` beside it |
    | `MAX` | so many players at once |
    | `EACH` | so many connections from one address. The address is the one the web server passes on, so use it only behind one |
+   | `FLOORS` | `0` switches off the chat command `/floor 8`, which takes anybody to any floor and is there for trying things out |
 
    It listens on 127.0.0.1 only. Never set `CHEAT` there: it lets every page give itself levels and things. (On port 5293 it is ignored.)
 4. Tell the web server:

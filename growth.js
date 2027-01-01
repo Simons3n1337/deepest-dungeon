@@ -46,7 +46,7 @@ export const perSecond = i => { const a = arms(i); return (a.min + a.max)/2/WEAP
 const starts = kind => ({ kind, grade: 1, level: 1, lines: [] });
 
 // ---- a player who can grow
-export const fresh = () => ({ level: 1, xp: 0, coins: 0, kills: 0, learned: new Set(), glass: {}, gear: { main: starts("sword"), off: null, neck: null, ring1: null, ring2: null }, bag: [starts("axe"), starts("mace"), starts("buckler")], bar: ["blow", null, null, null, null], cool: {}, marks: [], stood: 0 });
+export const fresh = () => ({ level: 1, xp: 0, coins: 0, kills: 0, deep: 0, learned: new Set(), glass: {}, gear: { main: starts("sword"), off: null, neck: null, ring1: null, ring2: null }, bag: [starts("axe"), starts("mace"), starts("buckler")], bar: ["blow", null, null, null, null], cool: {}, marks: [], stood: 0 });
 /** the glass that is at work: in a frame, and the light reaches the frame */
 export const set = u => FRAMES.filter(k => u.glass?.[k] && u.learned.has(k)).map(k => u.glass[k]);
 export function sum(u) {                       // everything worn, lit and set into the window, added up. times: what the level does to the weapon; hit: what the window does to everything you deal, blows: only to blows with the weapon, plain: only to those that are no ability
@@ -56,8 +56,9 @@ export function sum(u) {                       // everything worn, lit and set i
     ward: add("ward"), tough: 1 - (1 - Math.min(.5, g.tough/100))*(has("v_stone") ? .7 : 1), dodge: Math.min(.5, g.dodge/100 + (has("v_road") ? .2 : 0)), thorn: g.thorn/100 + (has("rivet") ? .4 : 0), parry: (1 + g.parry/100)*(has("wrist") ? 1.5 : 1), mend: add("mend"), renew: g.mend/100, heal: (1 + g.heal/100)*(has("v_peace") ? 2 : 1), shell: 1 + g.shell/100, leech: add("leech"),
     run: (1 + g.run/100)*(has("feet") ? 1.1 : 1)*(has("v_road") ? 1.25 : 1)*(1 - .2*v("v_anchor")), purse: (1 + g.purse/100)*(has("nose") ? 1.5 : 1), noticed: has("v_silent") ? .5 : 1, gifts: new Set(worn.map(i => i.gift).filter(Boolean)), arms: u.gear.main ? arms(u.gear.main) : null, block: u.gear.off && u.gear.main ? (blocks(u.gear.off) + g.block)/100*(1 - v("v_nerve")) : 0 };
 }
+// deep: the deepest floor they have been on, counted from the gate; it opens the ways in further down (shared/doors.js STARTS)
 // ---- keeping it. What comes back in is checked piece by piece: a saved game may be old, broken or made up
-export const save = u => ({ v: 1, level: u.level, xp: u.xp, coins: u.coins, kills: u.kills, learned: [...u.learned], bar: carry(u), glass: u.glass, gear: u.gear, bag: u.bag });
+export const save = u => ({ v: 1, level: u.level, xp: u.xp, coins: u.coins, kills: u.kills, deep: u.deep, learned: [...u.learned], bar: carry(u), glass: u.glass, gear: u.gear, bag: u.bag });
 const whole = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : lo;
 export function clean(i) {
   if (!i || typeof i !== "object" || !Object.hasOwn(KINDS, i.kind)) return null; const grade = whole(i.grade, WEAPONS[i.kind] || SHIELDS[i.kind] ? 0 : 1, 3), seen = new Set(), lines = (Array.isArray(i.lines) ? i.lines : []).filter(l => Array.isArray(l) && Object.hasOwn(LINES, l[0]) && Number.isFinite(l[1]) && !seen.has(l[0]) && seen.add(l[0])).slice(0, 2).map(([k, n]) => [k, whole(n, 1, LINES[k].top)]);
@@ -65,7 +66,7 @@ export function clean(i) {
   return { kind: i.kind, grade, level: whole(i.level, 1, TOP), lines, ...(grade === 3 ? { gift: Object.hasOwn(GIFTS, i.gift) ? i.gift : "first", name: whole(i.name, 0, 2) } : {}) };
 }
 export function load(data) {
-  const g = fresh(); if (!data || typeof data !== "object" || data.v !== 1) return g; g.level = whole(data.level, 1, TOP); g.xp = g.level === TOP ? 0 : whole(data.xp, 0, need(g.level) - 1); g.coins = whole(data.coins, 0, 1e9); g.kills = whole(data.kills, 0, 1e9);
+  const g = fresh(); if (!data || typeof data !== "object" || data.v !== 1) return g; g.level = whole(data.level, 1, TOP); g.xp = g.level === TOP ? 0 : whole(data.xp, 0, need(g.level) - 1); g.coins = whole(data.coins, 0, 1e9); g.kills = whole(data.kills, 0, 1e9); g.deep = whole(data.deep, 0, 99);
   g.bag = (Array.isArray(data.bag) ? data.bag : []).map(clean).filter(Boolean).slice(0, BAG); for (const s of WORN) { const i = clean(data.gear?.[s]); g.gear[s] = i && KINDS[i.kind].slot === s.replace(/\d/, "") ? i : null; }
   for (const [k, v] of Object.entries(data.glass ?? {})) { const i = clean(v); if (i?.kind !== "glass") continue; if (FRAMES.includes(k)) g.glass[k] = i; else if (g.bag.length < BAG) g.bag.push(i); }          // glass from a frame that is no longer there goes back into the bag
   for (let again = true; again;) { again = false; for (const id of Array.isArray(data.learned) ? data.learned : []) if (typeof id === "string" && !barred(g, id)) { g.learned.add(id); again = true; } }

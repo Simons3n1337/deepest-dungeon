@@ -1,5 +1,5 @@
 // The fighting rules as the browser sees them. It has the same commands as combat.js, but only asks: the server decides, and its answers come back as the same events.
-import { Fight, PRIVATE, WANES as ALL } from "./combat.js"; import { TICK } from "./shared/proto.js"; import { load, sum, colours, special, known, onShield } from "./growth.js"; import { powers, fresh, LASTING } from "./powers.js"; const WANES = ALL.filter(k => k !== "free" && k !== "breath").concat("bleed", "burn");
+import { Fight, PRIVATE, WANES as ALL } from "./combat.js"; import { TICK } from "./shared/proto.js"; import { LOOK } from "./shared/hair.js"; import { load, sum, colours, special, known, onShield } from "./growth.js"; import { powers, fresh, LASTING } from "./powers.js"; const WANES = ALL.filter(k => k !== "free" && k !== "breath").concat("bleed", "burn");
 export class NetFight extends Fight {
   constructor(net) {
     super({ alone: false }); this.net = net; this.due = []; this.hot = false; this.me = { id: 0, team: "player", name: "You", weapon: "sword", hp: 80, max: 80, x: 0, y: 0, h: 0, speed: 0, cd: 0, attacking: false, target: null, air: false, next: null, ...load(null), own: fresh(), shell: 0, fires: [], snare: null, views: new Map() }; this.me.pw = powers(this.me, { special: () => special(this.me.gear.main), within: () => [], far: () => 9, target: () => null }); this.adds();
@@ -38,7 +38,7 @@ export class NetFight extends Fight {
   }
   happen({ type, no = 0, ...e }, out) {          // no: in this order it happened on the server. A blow that waited is shown late, so its health may be older or newer than what is known: the newest counts
     const health = (u, hp) => { if (no < (u.hpNo ?? 0)) return; u.hp = hp; u.hpNo = no; };
-    if (type === "unit") { const u = this.units.get(e.id); if (!u) return; if (u === this.me) { delete e.sex; delete e.hair; delete e.beard; if (e.open > 0) { if (this.struck === this.time) this.struck = null; else { this.opens = [this.time, e.open]; delete e.open; } } else if (e.open === 0) this.opens = null; } if ("hp" in e) { health(u, e.hp); delete e.hp; } Object.assign(u, e); this.on?.changed(u); return; }
+    if (type === "unit") { const u = this.units.get(e.id); if (!u) return; if (u === this.me) { for (const k of ["sex", ...LOOK]) delete e[k]; if (e.open > 0) { if (this.struck === this.time) this.struck = null; else { this.opens = [this.time, e.open]; delete e.open; } } else if (e.open === 0) this.opens = null; } if ("hp" in e) { health(u, e.hp); delete e.hp; } Object.assign(u, e); this.on?.changed(u); return; }
     if (type === "open") { const c = this.chests[e.chest]; if (!c) return; c.open = true; e.chest = c; }      // even if whoever opened it has just left
     for (const k of ["by", "to", "who", "from"]) if (k in e && typeof e[k] !== "string" && !(e[k] = this.units.get(e[k]))) return;      // from can also be a word: how somebody lay who gets up now
     if (type === "notice") e.who.down = null; if (type === "revive" && e.who === this.me) { this.me.target = null; this.me.attacking = false; }

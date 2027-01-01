@@ -1,5 +1,6 @@
 // One surface shader for the vault: light from any number of torches, each with its own plan of what it can see, soft light baked into the points, dark mist. Colours stay linear until the final grade.
 import { Effect } from "@babylonjs/core/Materials/effect"; import { SPAN, FRONT, STRIP, BOTH, LOOSE } from "./cloth.js";
+import { TONES_VERT, TONES_FRAG } from "../tones.js"; import { VISAGE_VERT, MARK_VERT, MARK_FRAG, MARK } from "../visage.js";
 import { moltenGLSL, heatGLSL } from './melt-shader.js';
 import { airGLSL, lowMistGLSL } from './air.js';
 import { EARLY_HEIGHT_RANGE } from './light.js';
@@ -109,7 +110,7 @@ void lids(inout vec3 p){ vec3 d = vec3(abs(p.x) - eyeAt.x, p.y - eyeAt.y, eyeAt.
 #ifdef GAZE
 vec2 gaze(float who){ vec2 g[2]; float T = 1.5 + 1.1*hs(who + 7.), u = faceT/T + hs(who + 5.)*9., k = floor(u); for (int i = 0; i < 2; i++) { float n = k - 1. + float(i); vec2 v = vec2(hs(n*3.1 + who), hs(n*5.7 + who + 2.))*2. - 1.; g[i] = v*step(.38, hs(n*7.3 + who)); } return mix(g[0], g[1], smoothstep(0., .055, (u - k)*T))*vec2(.0150, .0055)*(1. - clamp(wears(4).w, 0., 1.)); }
 #endif
-void main(){ mat4 W_ = WORLD; vec3 pp = position, nn = normal.xyz;
+${TONES_VERT}${VISAGE_VERT}${MARK_VERT}void main(){ mat4 W_ = WORLD; vec3 pp = position, nn = normal.xyz;
 #ifdef BODY
 dress(pp, nn); GEAR = wears(2); GEAR5 = wears(3).xy;
 #endif
@@ -118,6 +119,9 @@ GEAR = wears(4)[ADDED] - 1.;
 #endif
 #ifdef LIDS
 lids(pp);
+#endif
+#ifdef VISAGE
+visage(pp, nn);
 #endif
 vec4 w = W_*vec4(pp, 1.);
 #ifdef PLANT
@@ -156,7 +160,10 @@ carry(w.xyz, N); P = w.xyz;
 #endif
 #ifdef SKINNED
 ROW = world0.x;
+#ifdef TONES
+tones(world0.w);
 #endif
+${MARK.vert}#endif
  U = uv; U2 = vec2(0.);
 #ifdef GAZE
 if (normal.z < 0.) U += gaze(world0.x);
@@ -424,7 +431,7 @@ float beltShadow(vec3 ray, float d, vec3 normal){
   return a/13.;
 }
 #endif
-void main(){
+${TONES_FRAG}${MARK_FRAG}void main(){
   vec3 r = P - eye; float dist = length(r);
 ${moltenGLSL}
 #if defined(LEAFY) && defined(PLANT) && !defined(BLADE)
@@ -459,7 +466,11 @@ ${moltenGLSL}
   float skinThin=0.;
 #endif
 #ifdef TEX
-  vec4 tx = texture2D(tAlb, U); alb = lin(tx.rgb);
+  vec4 tx = texture2D(tAlb, U);
+#ifdef TONES
+${MARK.before}  tx.rgb = toned(tx.rgb, U);
+${MARK.after}#endif
+  alb = lin(tx.rgb);
 #ifdef THIN
   skinThin=clamp(2.-2.*tx.a,0.,1.)*step(.47,tx.a);
 #endif

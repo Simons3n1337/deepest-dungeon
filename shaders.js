@@ -1,5 +1,6 @@
 // One surface shader for everything: baked soft light + live moon and lamps with real shadows + lit haze. Colours stay linear until the final grade.
 import { Effect } from "@babylonjs/core/Materials/effect"; import { SPAN, FRONT, STRIP, BOTH, LOOSE } from "./cloth.js";
+import { TONES_VERT, TONES_FRAG } from "./tones.js"; import { VISAGE_VERT, MARK_VERT, MARK_FRAG, MARK } from "./visage.js";
 const S = Effect.ShadersStore;
 const f = x => x.toFixed(4);
 const CARRY = `#ifdef CARRY
@@ -83,7 +84,7 @@ void lids(inout vec3 p){ vec3 d = vec3(abs(p.x) - eyeAt.x, p.y - eyeAt.y, eyeAt.
 #ifdef GAZE
 vec2 gaze(float who){ vec2 g[2]; float T = 1.5 + 1.1*hs(who + 7.), u = faceT/T + hs(who + 5.)*9., k = floor(u); for (int i = 0; i < 2; i++) { float n = k - 1. + float(i); vec2 v = vec2(hs(n*3.1 + who), hs(n*5.7 + who + 2.))*2. - 1.; g[i] = v*step(.38, hs(n*7.3 + who)); } return mix(g[0], g[1], smoothstep(0., .055, (u - k)*T))*vec2(.0150, .0055)*(1. - clamp(wears(4).w, 0., 1.)); }
 #endif
-void main(){ mat4 W_ = WORLD; vec3 pp = position, nn = normal;
+${TONES_VERT}${VISAGE_VERT}${MARK_VERT}void main(){ mat4 W_ = WORLD; vec3 pp = position, nn = normal;
 #ifdef BODY
 dress(pp, nn); GEAR = wears(2); GEAR5 = wears(3).xy;
 #endif
@@ -92,6 +93,9 @@ GEAR = wears(4)[ADDED] - 1.;
 #endif
 #ifdef LIDS
 lids(pp);
+#endif
+#ifdef VISAGE
+visage(pp, nn);
 #endif
 vec4 w = W_*vec4(pp, 1.);
 #ifdef PLANT
@@ -113,7 +117,10 @@ BY = W_[3].y;
 #endif
 #ifdef SKINNED
 ROW = world0.x;
+#ifdef TONES
+tones(world0.w);
 #endif
+${MARK.vert}#endif
  U = uv; U2 = vec2(0.);
 #ifdef GAZE
 if (normal.z < 0.) U += gaze(world0.x);
@@ -288,7 +295,7 @@ vec3 bump(vec3 n, vec3 tn, float k){ vec3 a = dFdx(P), b = dFdy(P); vec2 u = dFd
 #ifdef JOIN
 vec3 bumpAt(vec3 n, vec3 tn, float k, vec2 ja, vec2 jb){ vec3 a = dFdx(P), b = dFdy(P); vec2 u = ja*vec2(1., -1.), v = jb*vec2(1., -1.); vec3 bp = cross(b, n), ap = cross(n, a); vec3 T = bp*u.x + ap*v.x, B = bp*u.y + ap*v.y; float s = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); tn = tn*2. - 1.; return normalize(n + (normalize(T*s*tn.x + B*s*tn.y + n*tn.z) - n)*k); }
 #endif
-void main(){
+${TONES_FRAG}${MARK_FRAG}void main(){
 #ifdef MOUTH
   { vec2 q = P.xz - MOUTH.xy; if (abs(dot(q, MOUTHA)) < MOUTH.z && abs(dot(q, vec2(-MOUTHA.y, MOUTHA.x))) < MOUTH.w) discard; }      // the shaft of the crypts (mouth.js)
 #endif
@@ -320,7 +327,11 @@ void main(){
 #endif
   vec3 alb = vec3(.5), base; vec3 refl = vec3(0.);
 #ifdef TEX
-  vec4 tx = texture2D(tAlb, U); alb = lin(tx.rgb);
+  vec4 tx = texture2D(tAlb, U);
+#ifdef TONES
+${MARK.before}  tx.rgb = toned(tx.rgb, U);
+${MARK.after}#endif
+  alb = lin(tx.rgb);
 #ifdef ALPHA
   float al = tx.a*(1. + max(0., log2(max(length(dFdx(U*ASIZE)), length(dFdy(U*ASIZE)))))*GROW); al = (al - ALPHA)/max(fwidth(al), 1e-3) + .5; if (al < .05) discard;
 #endif

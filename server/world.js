@@ -2,8 +2,8 @@
 import { Fight, WEAPONS, RULES, WANES, plain, PRIVATE } from "../combat.js"; import { LASTING, ADDING } from "../powers.js"; import { advance as step, QUANTUM } from "../shared/fixed.js";
 import { motionSamples } from "./motion.js";
 import { newMover, packTurn, unpackTurn, UNIT } from "../shared/move.js"; import { MAPS, spawn, free } from "../shared/maps.js";
-import { readFileSync } from "node:fs"; import { WORN } from "../growth.js"; import { pack } from "../shared/looks.js"; import { groomed } from "../shared/hair.js";
-import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Den } from "./den.js"; import { GONE } from "./crypts.js"; import { DOORS, below, byDoor, byLadder, byStairs } from "../shared/doors.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP, BAG, clean } from "../growth.js";
+import { readFileSync } from "node:fs"; import { WORN } from "../growth.js"; import { pack } from "../shared/looks.js"; import { groomed, lookOf } from "../shared/hair.js";
+import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Den } from "./den.js"; import { GONE } from "./crypts.js"; import { DOORS, STARTS, below, byDoor, byLadder, byStairs } from "../shared/doors.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP, BAG, clean } from "../growth.js";
 
 const LEAD = 1, DRIFT = 1.02;               // a player's steps may bunch up by 1 s of movement (a hiccup in the line), and clocks may differ by 2 %. More than that is dropped
 const SILENT = 1, SIGHT = 40, REACH = 30, MEMORY = 600, EMPTY = 30, SAVE = 30, CROWD = 4000;   // s without steps before somebody in mid-air is let down; m to pick a target; m to look at somebody's gear; s a name and spot are remembered; s an empty copy is kept; s between two saves
@@ -54,7 +54,7 @@ export class Place {
     p.place = this; p.S = newMover(at); p.queue.length = 0; p.held = false; p.heard = now; p.epoch = p.epoch + 1 & 255; p.last = {}; p.at = undefined;
     const u = p.unit = this.fight.add({ id: p.id = this.freeId(), name: p.name, sex: p.sex, weapon: p.weapon, x: at.x, y: at.y, h: at.h, player: p, saved: p.grown }); if (p.hp > 0) u.hp = Math.min(p.hp, u.max); if (!p.grown && Object.hasOwn(WEAPONS, p.weapon) && p.weapon !== u.weapon) { this.fight.wield(u, p.weapon); this.fight.events = this.fight.events.filter(e => e.who !== u); }
     for (const k in p.cool?.left) { const left = p.cool.left[k] - (now - p.cool.at); if (left > 0) u.cool[k] = left; } for (const f of this.fight.foes) { const q = f.loot && !f.gone && p.piles?.find(([m]) => m === f.loot); if (q) f.loot.set(u, q[1]); } p.piles = p.piles?.filter(q => !this.fight.foes.some(f => f.loot === q[0])); for (const c of this.fight.chests) { const pile = c.got.get(p.key); if (pile && (pile.coins || pile.things.length)) c.loot.set(u, pile); }      // a reload neither makes abilities ready nor loses what still lies there
-    u.told = this.look(u); this.players.add(p); if (this.delve) this.delve.inside++;
+    if (this.floor && this.floor.n > u.deep) { u.deep = this.floor.n; p.keptAt = Math.min(p.keptAt, now - SAVE + 2); } u.told = this.look(u); this.players.add(p); if (this.delve) this.delve.inside++;
     p.send(JSON.stringify({ type: "place", close: this.close, epoch: p.epoch, kind: this.kind, map: this.mapName, ...(this.floor ? { floor: { place: this.floor.place, seed: this.floor.seed, floor: this.floor.floor }, chests: this.fight.chests.map(c => { const q = c.got.get(p.key); return q && !q.coins && !q.things.length ? 2 : c.open ? 1 : 0; }) } : {}), id: p.id, tick: this.tick, units: [...this.units.values()].map(v => this.card(v)) })); this.tell({ type: "enter", unit: this.card(u) }, p); p.fresh = true; p.cools = {}; p.own = {}; p.fleet = 1; p.piled = new Map(); this.self(p); this.piles();
   }
   remove(p, now) { if (!this.players.delete(p)) return; if (this.delve && !--this.delve.inside) this.delve.emptied = now; const u = p.unit; Object.assign(p, { hp: u.hp, weapon: u.weapon, grown: save(u), cool: { at: now, left: { ...u.cool } }, piles: [...this.fight.foes.filter(f => f.loot?.has(u)).map(f => [f.loot, f.loot.get(u), now]), ...(p.piles ?? []).filter(q => now - q[2] < 90)] }); this.fight.remove(u); this.said.delete(p.id); this.tell({ type: "leave", id: p.id }); p.place = p.unit = null; if (!this.players.size) this.emptied = now; }
@@ -117,12 +117,19 @@ export class Place {
   }
 }
 
+/** is anybody in this delve, or on the way into it? */
+const wanted = d => d.inside > 0 || [...d.coming].some(f => f());
+/** the deepest floor somebody has been on, also while they change places */
+const deepest = p => p.unit?.deep ?? p.grown?.deep ?? 0;
+
 export class World {
-  constructor({ rnd = Math.random, store = null, close = CLOSE, cheat = false, crypts = null } = {}) { this.crypts = crypts; this.building = new Map(); this.cheat = cheat; this.rnd = rnd; this.close = close; this.store = store; this.places = new Map(); this.players = new Map(); this.memory = new Map(); this.count = 0; this.strangers = 0; this.now = null; this.time = 0; this.groups = new Groups(this); this.open("island"); }
+  constructor({ rnd = Math.random, store = null, close = CLOSE, cheat = false, floors = true, crypts = null } = {}) { this.crypts = crypts; this.floors = floors; this.building = new Map(); this.cheat = cheat; this.rnd = rnd; this.close = close; this.store = store; this.places = new Map(); this.players = new Map(); this.memory = new Map(); this.count = 0; this.strangers = 0; this.now = null; this.time = 0; this.groups = new Groups(this); this.open("island"); }
   open(kind, members = null, floor = null) { const place = new Place(`${kind}-${++this.count}`, kind, members, this.rnd, floor); place.emptied = this.time; place.close = this.close; place.cheat = this.cheat; place.fight.share = (f, harm) => this.groups.share(f, harm, place.fight.players); place.fight.friends = u => this.groups.friends(u.player, place); this.places.set(place.id, place); return place; }
   find(kind, key) { for (const p of this.places.values()) if (p.kind === kind && (!p.members || p.members.has(key))) return p; return this.open(kind, KINDS[kind].shared ? null : new Set([key])); }
   freeName(wish, me) { const taken = new Set([...this.players.values()].filter(p => p !== me).map(p => p.name.toLowerCase())), free = n => !taken.has(n.toLowerCase()) && !this.store?.taken(n, me?.saved), base = cleanName(wish); if (!base) { let n; do n = `Traveller ${++this.strangers}`; while (!free(n)); return n; } let n = base; for (let i = 2; !free(n); i++) n = `${base.slice(0, 13).trim()} ${i}`; return n; }
 
+  /** may somebody new have this name? null = yes, else why not. Only the page where a character is made asks (hello.fresh); everybody else gets a number behind the name */
+  refuse(hello) { const key = typeof hello.key === "string" && hello.key; if (key && (this.players.has(key) || this.memory.has(key) || this.store?.find("browser", key))) return null; const name = typeof hello.name === "string" ? cleanName(hello.name) : ""; return name.replace(/[^\p{L}]/gu, "").length < 2 ? "short" : this.freeName(name, null) !== name ? "taken" : null; }
   // key: the secret this browser was given. again: a window that lost its line, or whose old line is dead, comes back as itself. A second window next to a living one is somebody new, a guest
   join(hello, send, now = this.time) {
     let key = typeof hello.key === "string" && hello.key.length <= 64 ? hello.key : null, guest = hello.guest === true; const old = key && this.players.get(key); if (old) { if (hello.again === true) { old.close?.("again"); this.leave(old, now); } else { key = null; guest = true; } }
@@ -130,7 +137,7 @@ export class World {
     if (lately) Object.assign(p, lately.is); else if (kept) Object.assign(p, { name: kept.name, sex: kept.sex, ...groomed(kept.sex, kept), weapon: kept.weapon, hp: kept.hp, grown: kept.growth, home: this.settle(kept.at), saved: kept.id });
     else { p.name = this.freeName(cleanName(hello.name), p); if (SEXES.includes(hello.sex)) p.sex = hello.sex; Object.assign(p, groomed(p.sex, hello)); if (Object.hasOwn(WEAPONS, hello.weapon)) p.weapon = hello.weapon; }
     this.players.set(key, p); this.memory.delete(key); let place = lately && this.places.get(lately.place); if (!place || (place.members && !place.members.has(key))) place = null; const at = place ? lately.at : p.home ?? spawn(MAPS.island, this.rnd);
-    if (!known && !guest && this.store) p.saved = this.store.create("browser", key, { name: p.name, sex: p.sex, hair: p.hair, beard: p.beard, weapon: p.weapon, hp: 80, at }); p.keptAt = now;
+    if (!known && !guest && this.store) p.saved = this.store.create("browser", key, { name: p.name, sex: p.sex, ...lookOf(p), weapon: p.weapon, hp: 80, at }); p.keptAt = now;
     send(JSON.stringify({ type: "welcome", key, name: p.name, guest: !p.saved })); (place ?? this.find("island", key)).add(p, at, now); this.groups.back(p); return p;
   }
   // the island may have been rebuilt since: a spot that is inside something now, or in deep water, or on a cliff, gives way to the nearest free one
@@ -145,9 +152,9 @@ export class World {
     return n ? { ...n, h } : spawn(m, this.rnd);
   }
   // what the store keeps: who you are, and your spot on the island. The dead get up at the start
-  record(p) { const { x, y, z, h } = p.S, dead = p.unit.hp <= 0; return { id: p.saved, name: p.name, sex: p.sex, hair: p.hair, beard: p.beard, weapon: p.unit.weapon, growth: save(p.unit), hp: dead ? p.unit.max : p.unit.hp, at: dead ? spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null) : KINDS[p.place.kind].shared ? { x, y, z, h } : p.home ?? spawn(MAPS.island, this.rnd) }; }
+  record(p) { const { x, y, z, h } = p.S, dead = p.unit.hp <= 0; return { id: p.saved, name: p.name, sex: p.sex, ...lookOf(p), weapon: p.unit.weapon, growth: save(p.unit), hp: dead ? p.unit.max : p.unit.hp, at: dead ? spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null) : KINDS[p.place.kind].shared ? { x, y, z, h } : p.home ?? spawn(MAPS.island, this.rnd) }; }
   keep(list) { const all = list.filter(p => p.saved && p.place); if (this.store && all.length) try { this.store.saveAll(all.map(p => this.record(p))); } catch (e) { console.error("saving:", e.message); } for (const p of list) p.keptAt = this.time; }
-  leave(p, now = this.time) { if (this.players.get(p.key) !== p) return; this.keep([p]); this.groups.away(p); const { x, y, z, h } = p.S, dead = p.unit.hp <= 0, place = p.place.id, start = dead && spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null); p.place.remove(p, now); this.players.delete(p.key); this.memory.set(p.key, { until: now + MEMORY, place: dead ? null : place, is: { name: p.name, sex: p.sex, hair: p.hair, beard: p.beard, weapon: p.weapon, hp: p.hp, home: dead ? start : p.home, saved: p.saved, grown: p.grown, cool: p.cool, piles: p.piles }, at: { x, y, z, h } }); }
+  leave(p, now = this.time) { if (this.players.get(p.key) !== p) return; this.keep([p]); this.groups.away(p); const { x, y, z, h } = p.S, dead = p.unit.hp <= 0, place = p.place.id, start = dead && spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null); p.place.remove(p, now); this.players.delete(p.key); this.memory.set(p.key, { until: now + MEMORY, place: dead ? null : place, is: { name: p.name, sex: p.sex, ...lookOf(p), weapon: p.weapon, hp: p.hp, home: dead ? start : p.home, saved: p.saved, grown: p.grown, cool: p.cool, piles: p.piles }, at: { x, y, z, h } }); }
 
   // everybody has breath for WORDS lines (or invitations) at once and gets it back little by little
   breathe(p, no) { const now = this.time; p.breath = Math.max(p.breath, now - WORDS*BREATH); if (p.breath + BREATH > now) { p.send(JSON.stringify({ type: "note", text: no, talk: true })); return false; } p.breath += BREATH; return true; }
@@ -161,35 +168,55 @@ export class World {
     say([...p.place.players].filter(q => Math.hypot(q.S.x - p.S.x, q.S.y - p.S.y) <= HEAR), "near");
   }
   // to another place. The island remembers where you stood
-  go(p, kind, to) {
+  go(p, kind, to, floor) {
     if (p.place.floor && kind === p.place.kind) { this.stairs(p, to < 0 ? -1 : 1); return true; }
-    if (!Object.hasOwn(KINDS, kind) || p.place.kind === kind || p.unit.hp <= 0) return false; if (KINDS[kind].floors) { this.enter(p, kind); return true; }
-    if (p.place.floor && (p.place.floor.n > 1 || !byLadder(p.place.floor.up, p.S) && byStairs(p.place.floor.up, p.S) < 2)) return false;      // out of the crypts only the way one came in leads: the stairs, or in other places the ladder
+    if (!Object.hasOwn(KINDS, kind) || p.place.kind === kind || p.unit.hp <= 0) return false; if (KINDS[kind].floors) { this.descend(p, kind, floor); return true; }
+    if (p.place.floor && (!STARTS.includes(p.place.floor.n) || !byLadder(p.place.floor.up, p.S) && byStairs(p.place.floor.up, p.S) < 2)) return false;      // out of the crypts only the ways in lead: the stairs up from a floor one may begin on, or in other places the ladder
     const { x, y, z, h } = p.S; if (KINDS[p.place.kind].shared) p.home = { x, y, z, h }; p.place.remove(p, this.time); const place = this.find(kind, p.key); place.add(p, KINDS[kind].shared && p.home ? p.home : spawn(place.map, this.rnd), this.time); return true; }
 
-  // down into the crypts: to the copy somebody of your group is in, or your own of a while ago, or a new one. That one has to be built first, so this takes a moment
-  async enter(p, kind) {
-    const door = DOORS[kind], note = text => p.send(JSON.stringify({ type: "note", text })), can = () => this.players.get(p.key) === p && p.place && KINDS[p.place.kind].shared && p.unit.hp > 0 && byDoor(door, p.S, .5); if (!this.crypts || p.entering || !can()) return false; p.entering = true; const wait = setTimeout(() => can() && note("Many are on the stairs. It will be your turn in a moment."), CROWD);
-    try {
-      let place = this.copyFor(p, kind);
-      if (!place) { const side = this.groups.of.get(p.key) ?? p.key; let b = this.building.get(side); if (!b) { const who = new Set([can]); b = this.crypts.take(kind, 1, null, { still: () => [...who].some(f => f()) }).then(floor => { const delve = { kind, seed: floor.seed, members: new Set(), floors: new Map(), inside: 0, emptied: this.time }, q = this.found(delve, floor); delve.floors.set(1, Promise.resolve(q)); return q; }).finally(() => this.building.delete(side)); b.who = who; this.building.set(side, b); } b.who.add(can); place = await b; if (!can()) return false; }
-      place.members.add(p.key); p.home = { ...door.out, z: MAPS.island.floorAt(door.out.x, door.out.y, MAPS.island.gz(door.out.x, door.out.y) + .3) }; p.place.remove(p, this.time); place.add(p, spawn(place.map, this.rnd), this.time); this.ahead(place); return true;
-    } catch (e) { if (e.message !== GONE) { console.error("crypt:", e.message); note("The way down is blocked. Try again in a moment."); } return false; } finally { clearTimeout(wait); p.entering = false; }
+  // ---- the way down. Everybody begins on floor 1. Whoever has been on the first floor of a place further down may begin there too, and takes their group along
+  mates(p) { return (this.groups.of.get(p.key)?.members ?? []).filter(o => o.key !== p.key).map(o => this.players.get(o.key)).filter(Boolean); }
+  starts(p) { const deep = Math.max(...[p, ...this.mates(p)].map(deepest)); return STARTS.filter(n => n === 1 || n <= deep); }
+  atDoor(p, kind) { return this.players.get(p.key) === p && !!p.place && KINDS[p.place.kind].shared && p.unit.hp > 0 && byDoor(DOORS[kind], p.S, .5); }
+  // whoever can only begin at the top goes straight down. Everybody else is asked, and asks again with the floor they want
+  descend(p, kind, floor) {
+    if (!this.crypts || p.entering || !this.atDoor(p, kind)) return; const S = this.starts(p); if (floor != null || S.length < 2) return this.enter(p, kind, floor ?? 1);
+    p.send(JSON.stringify({ type: "ways", kind, deep: deepest(p), ways: S.map(n => ({ n, by: n > 1 && deepest(p) < n ? this.mates(p).find(q => deepest(q) >= n).name : null })), mates: this.mates(p).map(q => ({ name: q.name, floor: q.place?.floor?.n ?? 0, door: this.atDoor(q, kind) })) }));
   }
-  // which crypt: the one your group is in now, or one you or they have been in. It is always entered from the top
-  copyFor(p, kind) { const mates = new Set(this.groups.of.get(p.key)?.members.map(o => o.key).filter(k => k !== p.key)), all = [...this.places.values()].filter(q => q.kind === kind && q.floor.n === 1 && (q.members.has(p.key) || [...mates].some(k => q.members.has(k)))), rank = q => ([...mates].some(k => this.players.get(k)?.place?.delve === q.delve) ? 2 : 0) + (q.members.has(p.key) ? 1 : 0); return all.sort((a, b) => rank(b) - rank(a))[0] ?? null; }
+  // "/floor 8" in the chat: to any floor at once, from the island or from another floor, for trying things out. Not part of the finished game: FLOORS=0 switches it off (server.js), and it can go without anything else changing. Not as a way out of a fight
+  call(p, kind, n) {
+    if (!Object.hasOwn(DOORS, kind) || !this.breathe(p, "One moment.")) return; const note = text => p.send(JSON.stringify({ type: "note", text, talk: true })), from = p.place, last = DOORS[kind].deep, can = () => this.players.get(p.key) === p && p.place === from && p.unit.hp > 0 && !from.fight.engaged(p.unit);
+    if (!this.floors || !this.crypts) return note("There is no such command here."); if (!Number.isInteger(n) || n < 1 || n > last) return note(`There are floors 1 to ${last}.`); if (p.entering) return note("You are on your way already."); if (p.unit.hp <= 0) return note("The dead do not travel."); if (!can()) return note("Not in the middle of a fight.");
+    if (from.floor?.n === n) return note("You are there already."); note(`To floor ${n}.`); return from.delve ? this.toFloor(p, n, true, can) : this.enter(p, kind, n, can);
+  }
+  // to the copy somebody of your group is in, or your own of a while ago, or a new one. A floor that isn't there yet has to be built first, so this can take a moment
+  async enter(p, kind, n = 1, can = () => this.atDoor(p, kind) && this.starts(p).includes(n)) {
+    const door = DOORS[kind], note = text => p.send(JSON.stringify({ type: "note", text })); if (!this.crypts || p.entering || !can()) return false; p.entering = true; const wait = setTimeout(() => can() && note("Many are on the stairs. It will be your turn in a moment."), CROWD); let delve = null;
+    try {
+      delve = this.delveFor(p, kind) ?? await this.dig(p, kind, n, can); if (!can()) return false; delve.coming.add(can); const place = await this.floorOf(delve, n); if (!can()) return false;
+      place.members.add(p.key); p.home = { ...door.out, z: MAPS.island.floorAt(door.out.x, door.out.y, MAPS.island.gz(door.out.x, door.out.y) + .3) }; p.place.remove(p, this.time); place.add(p, spawn(place.map, this.rnd), this.time); this.ahead(place); return true;
+    } catch (e) { if (e.message !== GONE) { console.error("crypt:", e.message); note("The way down is blocked. Try again in a moment."); } return false; } finally { clearTimeout(wait); delve?.coming.delete(can); p.entering = false; }
+  }
+  // which crypt: the one your group is in now, or one you or they have been in
+  delveFor(p, kind) { const mates = this.mates(p), keys = new Set(this.groups.of.get(p.key)?.members.map(o => o.key).filter(k => k !== p.key)), all = [...new Set([...this.places.values()].filter(q => q.delve?.kind === kind).map(q => q.delve))].filter(d => d.members.has(p.key) || [...keys].some(k => d.members.has(k))), rank = d => (mates.some(q => q.place?.delve === d) ? 2 : 0) + (d.members.has(p.key) ? 1 : 0); return all.sort((a, b) => rank(b) - rank(a))[0] ?? null; }
+  // a new crypt, begun on the nth floor. A group that goes in together waits for the same one, also if they begin on different floors
+  dig(p, kind, n, can) {
+    const side = this.groups.of.get(p.key) ?? p.key; let b = this.building.get(side);
+    if (!b) { const who = new Set([can]), w = below(n); b = this.crypts.take(w.place, w.floor, null, { still: () => [...who].some(f => f()) }).then(floor => { const delve = { kind, seed: floor.seed, members: new Set(), floors: new Map(), inside: 0, coming: new Set(), emptied: this.time }; delve.floors.set(n, Promise.resolve(this.found(delve, floor))); return delve; }).finally(() => this.building.delete(side)); b.who = who; this.building.set(side, b); }
+    b.who.add(can); return b;
+  }
   // a delve is one crypt with all its floors: the same dice, the same people, and it is forgotten as a whole
   found(delve, floor) { const q = this.open(delve.kind, delve.members, floor); q.delve = delve; return q; }
-  floorOf(delve, n, ahead = false) { let b = delve.floors.get(n); if (!b) { const w = below(n), q = this.crypts.take(w.place, w.floor, delve.seed, { spare: ahead, still: () => delve.inside > 0 }); b = q.then(floor => this.found(delve, floor)); b.job = q.job; delve.floors.set(n, b); b.catch(() => delve.floors.delete(n)); } if (!ahead && b.job) b.job.spare = false; return b; }
+  floorOf(delve, n, ahead = false) { let b = delve.floors.get(n); if (!b) { const w = below(n), q = this.crypts.take(w.place, w.floor, delve.seed, { spare: ahead, still: () => wanted(delve) }); b = q.then(floor => this.found(delve, floor)); b.job = q.job; delve.floors.set(n, b); b.catch(() => delve.floors.delete(n)); } if (!ahead && b.job) b.job.spare = false; return b; }
   ahead(place) { const n = place.floor.n + 1; if (n <= DOORS[place.kind].deep) this.floorOf(place.delve, n, true).catch(e => e.message !== GONE && console.error("crypt:", e.message)); }      // the next floor is built while you are still on this one
   async stairs(p, to) {
     const F = p.place.floor, n = F.n + to; return n > 0 && n <= DOORS[p.place.kind].deep && byStairs(to > 0 ? F.down : F.up, p.S) > 1 && this.toFloor(p, n, to > 0);
   }
   /** to the nth floor of the same delve. top: one comes in from above */
-  async toFloor(p, n, top = true) {
+  async toFloor(p, n, top = true, can = () => true) {
     const from = p.place; if (p.entering || p.unit.hp <= 0) return false; p.entering = true;
     try {
-      const place = await this.floorOf(from.delve, n); if (this.players.get(p.key) !== p || p.place !== from || p.unit.hp <= 0) return false;
+      const place = await this.floorOf(from.delve, n); if (this.players.get(p.key) !== p || p.place !== from || p.unit.hp <= 0 || !can()) return false;
       from.remove(p, this.time); place.add(p, spawn(place.map, this.rnd, null, top ? place.map.start : place.floor.below), this.time); this.ahead(place); return true;
     } catch (e) { if (e.message !== GONE) { console.error("crypt:", e.message); p.send(JSON.stringify({ type: "note", text: "The stairs are blocked. Try again in a moment." })); } return false; } finally { p.entering = false; }
   }
@@ -197,7 +224,7 @@ export class World {
   // your steps, in order. false = nonsense, hang up
   steps(p, m) { if (m.epoch !== p.epoch) return true; if (p.queue.length + m.steps.length > 600) return false; let seq = m.first; for (const c of m.steps) { if (seq > (p.queue.at(-1)?.seq ?? p.ack)) { c.seq = seq; p.queue.push(c); } seq++; } return true; }
   ask(p, m) {
-    if (m.type === "go") this.go(p, m.kind, m.to); else if (m.type === "talk") this.talk(p, m); else if (m.type === "group") this.groups.ask(p, m); else if (m.type === "call") { if (cleanName(m.name)) p.name = p.unit.name = this.freeName(m.name, p); this.keep([p]); } else if (m.type === "look") { if (SEXES.includes(m.sex)) p.sex = p.unit.sex = m.sex; Object.assign(p, groomed(p.sex, m, p)); } else if (m.type === "cheat" && m.floor && p.place.cheat && p.place.delve && below(+m.floor)) this.toFloor(p, +m.floor); else p.place.ask(p, m);
+    if (m.type === "go") m.call ? this.call(p, m.kind, m.floor) : this.go(p, m.kind, m.to, m.floor); else if (m.type === "talk") this.talk(p, m); else if (m.type === "group") this.groups.ask(p, m); else if (m.type === "call") { if (cleanName(m.name)) p.name = p.unit.name = this.freeName(m.name, p); this.keep([p]); } else if (m.type === "look") { if (SEXES.includes(m.sex)) p.sex = p.unit.sex = m.sex; Object.assign(p, groomed(p.sex, m, p)); } else if (m.type === "cheat" && m.floor && p.place.cheat && p.place.delve && below(+m.floor)) this.toFloor(p, +m.floor); else p.place.ask(p, m);
   }
-  step(now) { const elapsed = this.now === null ? TICK : Math.max(0, now - this.now); this.now = this.time = now; for (const place of this.places.values()) { if (place.players.size) place.step(now, elapsed); else if (place.members && (place.delve ? !place.delve.inside && now - place.delve.emptied > KINDS[place.kind].keeps : now - place.emptied > EMPTY)) { this.places.delete(place.id); if (place.floor && ![...this.places.values()].some(q => q.mapName === place.mapName)) delete MAPS[place.mapName]; } } const due = [...this.players.values()].filter(p => now - p.keptAt > SAVE); if (due.length) this.keep(due); if (this.memory.size) for (const [k, m] of this.memory) if (m.until < now) { this.memory.delete(k); this.groups.forget(k); } this.groups.step(now); }
+  step(now) { const elapsed = this.now === null ? TICK : Math.max(0, now - this.now); this.now = this.time = now; for (const place of this.places.values()) { if (place.players.size) place.step(now, elapsed); else if (place.members && (place.delve ? !wanted(place.delve) && now - place.delve.emptied > KINDS[place.kind].keeps : now - place.emptied > EMPTY)) { this.places.delete(place.id); if (place.floor && ![...this.places.values()].some(q => q.mapName === place.mapName)) delete MAPS[place.mapName]; } } const due = [...this.players.values()].filter(p => now - p.keptAt > SAVE); if (due.length) this.keep(due); if (this.memory.size) for (const [k, m] of this.memory) if (m.until < now) { this.memory.delete(k); this.groups.forget(k); } this.groups.step(now); }
 }

@@ -1,0 +1,42 @@
+// creator.js   where a character is made: somebody stands before the gate of the Old Crypts, in the world and its light, and you decide who it is. Then you walk on from there.
+// It asks the server only for the name (hello.fresh; the answer "refused" says short or taken: net.js, server/world.js).
+import { rows, kept, remember, put } from "./barber.js"; import { HAIR, BEARDS, LOOK, FACES, MARKS } from "./shared/hair.js"; import { out, DOORS } from "./shared/doors.js"; import { Vector3 } from "@babylonjs/core"; import { steady } from "./figure.js";
+const any = L => L[Math.floor(Math.random()*L.length)], count = n => Array.from({ length: n }, (_, i) => i + 1);
+// what chance likes: every shape, the colours people are more often born with, and no marks more often than any
+const LIKE = { skin: [1, 1, 2, 3, 3, 4, 5, 6, 7, 8], tint: [1, 1, 2, 3, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9, 10], eyes: [1, 1, 2, 3, 3, 4, 5, 6] }, BARE = 2;      // BARE: the mark called "None"
+export const chance = (sex = any(["m", "f"])) => ({ sex, hair: any(count(HAIR[sex])), beard: any(count(BEARDS)), skin: any(LIKE.skin), tint: any(LIKE.tint), eyes: any(LIKE.eyes), face: any(count(FACES)), mark: any([1, BARE, BARE, any(count(MARKS[sex]))]) });
+const WHY = { short: "A name needs at least two letters.", taken: "Somebody already has that name.", away: "No answer from the server. Trying again…" };
+const SPOT = out(...(globalThis.__spot ?? [.25, -5.2])), AWAY = DOORS.crypt.out.h, FOV = .46, CLOTHES = { chest: 1, legs: 2, waist: 3, feet: 4 },      // what everybody begins with
+   ease = (a, b, k) => a + (b - a)*k;
+export function creator({ me, crowd, cam, canvas, net, ground, wood, saved, keep, name = "", mine = keep }) {
+  const ui = document.getElementById("ui"), root = document.createElement("section"); root.id = "creator"; document.body.classList.add("making");
+  root.innerHTML = `<div class="pad" aria-hidden="true"></div><div class="veil" aria-hidden="true"></div><div class="win" role="form" aria-label="Your character"><header><h2>Who are you?</h2></header><div class="sexes" role="group" aria-label="Man or woman"><button type="button" class="btn" data-sex="m">Man</button><button type="button" class="btn" data-sex="f">Woman</button></div><div class="looks"></div><button type="button" class="btn dice">Leave it to chance</button></div>
+<form class="call"><label for="newname">Name</label><input id="newname" class="field" type="text" maxlength="16" autocomplete="off" spellcheck="false"><button type="submit" class="btn go">Enter the world</button><p role="status"></p></form><div class="turn"><button type="button" class="btn" data-turn="-1" aria-label="Turn left">‹</button><span>Drag to turn, scroll to come closer</span><button type="button" class="btn" data-turn="1" aria-label="Turn right">›</button></div>`;
+  ui.append(root); const $ = q => root.querySelector(q), field = $("#newname"), word = $(".call p"), both = {}; field.value = name;
+  let look = { ...chance() }, turn = 0, drawn = 0, way = 0, near = .30, want = .30, pulled = false, done, asked = false, seen = 0; const gone = new Promise(r => { done = r; }), level = steady();
+  for (const s of ["m", "f"]) both[s] = s === look.sex ? look : chance(s);
+  const wear = () => { if (me.sex !== look.sex) Object.assign(me, { sex: look.sex, hairp: null, la: null }); put(me, look); L.paint(); for (const b of root.querySelectorAll("[data-sex]")) b.setAttribute("aria-pressed", b.dataset.sex === look.sex); };
+  const L = rows($(".looks"), { crowd, get: () => look, set: (k, n) => { look[k] = n; if (!pulled) want = k === "skin" ? Math.max(want, .55) : .86; wear(); } });
+  for (const b of root.querySelectorAll("[data-sex]")) b.addEventListener("click", () => { look = both[b.dataset.sex]; if (!pulled) want = .30; wear(); });
+  $(".dice").addEventListener("click", () => { look = both[look.sex] = chance(look.sex); wear(); });
+  // turning and coming closer
+  const pad = $(".pad"); pad.addEventListener("pointerdown", e => { field.blur(); pad.setPointerCapture(e.pointerId); }); pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) turn += e.movementX*.011; }); pad.addEventListener("wheel", e => { e.preventDefault(); pulled = true; want = Math.min(1, Math.max(0, want - Math.sign(e.deltaY)*.14)); }, { passive: false });
+  for (const b of root.querySelectorAll("[data-turn]")) { const go = e => { way = +b.dataset.turn; b.setPointerCapture(e.pointerId); }; b.addEventListener("pointerdown", go); for (const n of ["pointerup", "lostpointercapture"]) b.addEventListener(n, () => { way = 0; }); b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") turn += +b.dataset.turn*.4; }); }
+  // no key reaches the game behind it
+  const mute = e => { if (e.target === field || e.key === "Tab" || e.key === "Enter" || e.key === " ") { if (root.contains(e.target)) return; } e.stopPropagation(); if (e.type === "keydown" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && e.target !== field) turn += e.key === "ArrowLeft" ? -.15 : .15; }; for (const n of ["keydown", "keyup"]) { addEventListener(n, mute, true); root.addEventListener(n, e => e.stopPropagation()); }
+  const say = t => { word.textContent = t; root.classList.toggle("waits", asked); $(".go").disabled = asked; };
+  net.on.refused = m => { asked = false; say(WHY[m.why] ?? WHY.taken); field.focus(); field.select(); };
+  $(".call").addEventListener("submit", async e => { e.preventDefault(); if (asked) return; const n = field.value.trim(); if (n.replace(/[^\p{L}]/gu, "").length < 2) return net.on.refused({ why: "short" }); asked = true; say(""); Object.assign(net.who, { ...look, name: n, fresh: true }); delete net.who.key; if (net.ws) net.hello(); else net.connect();
+    const t = performance.now(); while (!net.ready) { if (!asked) return; if (performance.now() - t > 4000) say(WHY.away); await new Promise(r => setTimeout(r, 40)); }
+    for (const s of ["m", "f"]) remember(s, { ...both[s], beard: both.m.beard }, keep); keep("sex", look.sex); keep("name", net.who.name); mine("name", net.who.name); root.classList.add("going"); await new Promise(r => setTimeout(r, 350)); leave(); });
+  function leave() { root.classList.add("off"); for (const n of ["keydown", "keyup"]) removeEventListener(n, mute, true); document.body.classList.remove("making"); delete net.on.refused; cam.fov = fov; wood.mow(null); setTimeout(() => root.remove(), 700); canvas.focus(); done(look); }
+  const fov = cam.fov, [x, y] = SPOT, z = ground(x, y), eye = new Vector3(), at = new Vector3(); cam.fov = FOV; me.wear(CLOTHES); wood.mow(Array.from({ length: 11 }, (_, i) => { const d = i*.72, a = AWAY + .06, s = Math.min(.30, .17*innerWidth/innerHeight)*d*Math.tan(FOV/2)*1.25; return [x + Math.sin(a)*d + Math.cos(a)*s*(i/10), y + Math.cos(a)*d - Math.sin(a)*s*(i/10), i < 2 ? 1.5 : 1.05]; }));      // the grass between the two of you
+   wear(); setTimeout(() => field.focus({ preventScroll: true }), 300);
+  return { gone, root, get look() { return look; }, set look(q) { look = both[q.sex] = { ...both[q.sex], ...q }; wear(); }, zoom(v) { near = want = v; pulled = true; }, turn(v) { turn = drawn = v; }, get angle() { return turn; }, get close() { return near; }, get eye() { return eye; }, spot: { x, y, z },
+    /** instead of walking: stand there, breathe, be turned */
+    step(dt) { turn += way*dt*2.2; drawn = Math.abs(turn - drawn) < .002 ? turn : ease(drawn, turn, 1 - Math.exp(-dt*16)); near = ease(near, want, 1 - Math.exp(-dt*6)); me.visible = true; me.step(dt, x, z, -y, AWAY + .10 - drawn, 0, false, false, 0); const up = level(me.faceAt?.()[1] - z || 1.65, drawn, dt, look.sex), k = near*near*(3 - 2*near), wide = innerWidth/innerHeight, d = ease(6.9, 1.85, k), h = ease(.60, up - .07, k), side = Math.min(.30, .17*wide)*d*Math.tan(FOV/2)*1.25, a = AWAY + .06; if (wide !== seen) root.style.setProperty("--x", `${(50 + Math.min(.30, .17*(seen = wide))*62.5/wide).toFixed(2)}%`);      // the name stands under the person
+     
+      const fx = Math.sin(a), fy = Math.cos(a), rx = -fy, ry = fx, ox = -rx*side, oy = -ry*side; eye.set(x + fx*d + ox, z + h + .06 + .55*(1 - k), -(y + fy*d + oy)); at.set(x + ox, z + h, -(y + oy)); cam.position.copyFrom(eye); cam.setTarget(at); },
+    /** the warm light beside the fire, for the face */
+    light(pos, col) { const a = AWAY + .75; pos.set(x + Math.sin(a)*2.6, z + 2.35, -(y + Math.cos(a)*2.6)); col.set(1, .68, .42).scaleInPlace(11.5 - 5*near); } };
+}

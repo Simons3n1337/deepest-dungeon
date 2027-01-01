@@ -10,6 +10,8 @@ export const BEGIN = { x: -8, y: -7, h: Math.atan2(X + 8, Y + 7) };
 export const DOORS = { crypt: { kind: "crypt", name: "The Old Crypts", at: spot(0, .9), way: 1.32, from: .55, out: { ...spot(0, -4.4), h: Math.atan2(N, -C) }, level: [1, 10], deep: 10 } };
 // What lies under what: the crypts, and under them the cellars. Everybody counts the floors from the gate (depth 6 = the first floor of the cellars); each place counts its own from 1
 export const UNDER = [{ place: "crypt", floors: 5, name: "The Old Crypts", rest: "Lay the crypt to rest" }, { place: "cellar", floors: 5, name: "The Old Cellars", rest: "Clear out the cellars" }];
+/** where one may begin: the first floor of every place, counted from the gate. All but the top one only once somebody has been there (server/world.js starts) */
+export const STARTS = UNDER.map((u, i) => 1 + UNDER.slice(0, i).reduce((n, q) => n + q.floors, 0));
 /** the nth floor below the gate -> { place, floor }, null if there is none */
 export const below = n => { for (const u of UNDER) { if (n <= u.floors) return n > 0 ? { place: u.place, floor: n } : null; n -= u.floors; } return null; };
 /** { place, floor } -> how many floors below the gate */

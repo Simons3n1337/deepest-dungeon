@@ -1,7 +1,7 @@
 // The browser's side of the connection, without any drawing: the simulated players (bots.js) and the tests run this very file.
 // Your own steps are carried out at once and sent; the server repeats them and answers where that left you. Only if it disagrees are you put right.
 // Everybody else is shown a moment in the past (about a tenth of a second), where the way they moved is already known. That is what makes them smooth.
-import { PoseTime } from "./pose-time.js";
+import { PoseTime } from "./pose-time.js"; import { LOOK } from "./shared/hair.js";
 import { Trail } from "./trail.js";
 import { advance as step, QUANTUM, SECONDS, LIMIT } from "./shared/fixed.js";
 import { newMover, PLACE, SHOW, UNIT, unpackTurn } from "./shared/move.js"; import { writeSteps, readWorld, VERSION, TICK, MAX_BATCH, SELDOM } from "./shared/proto.js"; import { MAPS } from "./shared/maps.js";
@@ -97,16 +97,17 @@ export class Net {
   hold(way, fn) { if (!this.slow && !this.shaky) return fn(); const r = this.rows[way], at = this.late[way] = Math.max(this.late[way], this.now() + (this.slow + Math.random()*this.shaky)/1000); r.push({ at, fn }); if (r.length === 1) this.pump(r); }
   pump(r) { setTimeout(() => { while (r.length && r[0].at <= this.now() + 5e-4) { const q = r.shift(); try { q.fn(); } catch (e) { console.error(e); } } if (r.length) this.pump(r); }, Math.max(0, (r[0].at - this.now())*1000)); }
   post(x) { const ws = this.ws; if (ws?.readyState === 1) this.hold(0, () => ws.readyState === 1 && ws.send(x)); }
-  say(o) { for (const k of ["sex", "hair", "beard", "weapon"]) if (k in o) this.who[k] = o[k]; if (this.ready) { this.flush(); this.post(JSON.stringify(o)); } }      // `who` is what we say of ourselves when we come back
+  say(o) { for (const k of ["sex", ...LOOK, "weapon"]) if (k in o) this.who[k] = o[k]; if (this.ready) { this.flush(); this.post(JSON.stringify(o)); } }      // `who` is what we say of ourselves when we come back
   connect() {
     this.set(this.tries ? "again" : "connecting"); const ws = this.ws = new WebSocket(this.url); ws.binaryType = "arraybuffer";
-    ws.onopen = () => this.post(JSON.stringify({ type: "hello", version: VERSION, again: this.known === true, ...this.who }));
+    ws.onopen = () => this.hello();
     ws.onmessage = e => this.hold(1, () => { if (this.ws !== ws) return; this.bytes += e.data.byteLength ?? e.data.length; typeof e.data === "string" ? this.hear(JSON.parse(e.data)) : this.look(readWorld(e.data, this.blind ? id => id >= 60000 : undefined)); });      // blind: most simulated players look only at enemies, or one computer couldn't run 200 of them
     ws.onclose = e => { if (this.ws !== ws) return; this.ready = false; clearInterval(this.beat); if (this.over) return; if (e.code === 4001 || e.code === 4003) return this.set(e.code === 4001 ? "elsewhere" : "old"); this.tries++; this.set("again"); setTimeout(() => this.over || this.connect(), Math.min(5000, 400*1.6**Math.min(8, this.tries))); };
   }
+  hello() { this.post(JSON.stringify({ type: "hello", version: VERSION, again: this.known === true, ...this.who })); }
   close() { this.over = true; clearInterval(this.beat); this.ws.close(); }
   hear(m) {
-    if (m.type === "welcome") { this.who.key = m.key; this.who.name = m.name; this.known = true; this.tries = 0; this.own.seq = 0; this.on.welcome?.(m); this.beat = setInterval(() => this.post(`{"type":"ping","n":${this.now()}}`), 2000); }
+    if (m.type === "welcome") { this.who.key = m.key; this.who.name = m.name; delete this.who.fresh; this.known = true; this.tries = 0; this.own.seq = 0; this.on.welcome?.(m); this.beat = setInterval(() => this.post(`{"type":"ping","n":${this.now()}}`), 2000); }
     else if (m.type === "pong") this.ping = this.now() - m.n;
     else if (m.type === "place" && !MAPS[m.map]) { this.ready = false; this.on.away?.(m); }      // a place that this page cannot show: another page does (doorway.js)
     else if (m.type === "place") { this.id = m.id; this.edge = m.close ?? 25; this.people.clear(); this.world = new Clock(); for (const u of m.units) if (u.id !== m.id) this.meet(u); const me = m.units.find(u => u.id === m.id); this.own.reset(m.epoch, { x: me.x, y: me.y, z: me.z, h: me.h }, MAPS[m.map]); this.ready = true; this.set("here"); this.on.place?.(m, me); }
