@@ -43,10 +43,10 @@ def brush(c, r, sharp=8, seed=1):        # every dot takes the colour of the cal
     return out/tot
 def houses(c, k, more=1.28):             # every roof as two washes, the side towards the light and the other, with a line of ink round it; a little larger than it is, so that one finds it
     import cairo
-    get = f"""const info = await Bun.file('{ROOT}/public/village.json').json(), {{ PLAN }} = await import('{ROOT}/plan.js'), out = [['home', 1.9, 1.1, 0, 2.6, 1.9, 0]]; for (const [k, x, y, deg, s = 1] of PLAN) for (const [u, w, t, hx, hy, lo, hi] of info.plants[k]?.roofs ?? []) {{ const a = deg*Math.PI/180; out.push([k, x + (u*Math.cos(a) - w*Math.sin(a))*s, y + (u*Math.sin(a) + w*Math.cos(a))*s, deg + t, hx*s, hy*s, hi]); }} console.log(JSON.stringify(out));"""
+    get = f"""const info = await Bun.file('{ROOT}/public/village.json').json(), {{ PLAN }} = await import('{ROOT}/plan.js'), out = []; for (const [k, x, y, deg, s = 1] of PLAN) for (const [u, w, t, hx, hy, lo, hi] of info.plants[k]?.roofs ?? []) {{ const a = deg*Math.PI/180; out.push([k, x + (u*Math.cos(a) - w*Math.sin(a))*s, y + (u*Math.sin(a) + w*Math.cos(a))*s, deg + t, hx*s, hy*s, hi]); }} console.log(JSON.stringify(out));"""
     L = json.loads(subprocess.run(["bun", "-e", get], check=True, capture_output=True, text=True, cwd=ROOT).stdout); h, w, _ = c.shape; buf = np.zeros((h, w, 4), np.uint8); G = cairo.Context(cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, w, h)); G.set_line_join(cairo.LINE_JOIN_ROUND); SLATE, STRAW, INK = (.45, .45, .42), (.62, .49, .30), (.12, .075, .045)
     for kind, x, y, deg, hx, hy, top in sorted(L, key=lambda q: q[6]):
-        col = SLATE if kind in ("inn", "smithy", "chapel", "cottage2", "home") else STRAW; hx, hy = hx*more*k, hy*more*k; G.save(); G.translate((x - VIEW[0])*k, (VIEW[1] + VIEW[3] - y)*k); G.set_source_rgba(.06, .04, .02, .34)
+        col = SLATE if kind in ("inn", "smithy", "chapel", "cottage2") else STRAW; hx, hy = hx*more*k, hy*more*k; G.save(); G.translate((x - VIEW[0])*k, (VIEW[1] + VIEW[3] - y)*k); G.set_source_rgba(.06, .04, .02, .34)
         G.save(); G.translate(1.3*k, 1.5*k); G.rotate(-np.radians(deg)); (G.arc(0, 0, hx, 0, 7) if kind in ("cottage4", "mill") else G.rectangle(-hx, -hy, 2*hx, 2*hy)); G.fill(); G.restore(); G.rotate(-np.radians(deg)); up = np.cos(np.radians(-deg)) + np.sin(np.radians(-deg))      # is the far side of the ridge the one that looks to the upper left?
         lit, dim = [q*1.14 for q in col], [q*.70 for q in col]
         if kind in ("cottage4", "mill"):

@@ -1,7 +1,7 @@
 // What goes over the wire. Often and small: packed bytes (your steps, everybody's position). Seldom: JSON text (who is here, blows, health).
 import { QUANTUM, LIMIT } from "./fixed.js";
 import { packKeys, unpackKeys } from "./move.js";
-export const VERSION = 11, TICK = .05, STEPS = 1, WORLD = 2, OWN = 38, SAMPLE = 22, MAX_BATCH = 255, SELDOM = 3;      // SELDOM: people far away are told only every so many ticks
+export const VERSION = 12, TICK = .05, STEPS = 1, WORLD = 2, OWN = 38, SAMPLE = 22, MAX_BATCH = 255, SELDOM = 3;      // SELDOM: people far away are told only every so many ticks
 
 // browser -> server: kind, epoch, number of the first step, how many, then 4 bytes each (length 10 bits + keys 6 bits, heading)
 export function writeSteps(epoch, first, list) {

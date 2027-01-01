@@ -32,10 +32,11 @@ export const routes = {
     compare: true,
     note: "Watch the stone above the doorway. Step 5 moves in under the arch, then eases out on the stairs."
   },
-  cottage: {
-    title: "Cottage corner",
-    x: 1.9,
-    y: -3.85,
+  house: {
+    title: "House in the village",
+    x: -112.181,
+    y: 171.649,
+    h: 1.675,
     pitch: 0.2,
     seconds: 3.4,
     marker: 1.1,
@@ -61,12 +62,12 @@ function previous(blocked, o, v, chosen, current, dt) {
 
 export function prepare(win, game, name, sex) {
   const { S, frame, K, me, own, gz, crowd, BONES, follow } = game;
-  const { x, y, pitch, seconds } = routes[name];
+  const { x, y, h = 0, pitch, seconds } = routes[name];
   const z = own.map.floorAt(x, y, gz(x, y)),
     dt = 1 / rate;
   delete win.__cam;
   K.clear();
-  own.reset(own.epoch + 1, { x, y, z, h: 0 });
+  own.reset(own.epoch + 1, { x, y, z, h });
   Object.assign(S, { cl: 0, cz: z, pitch, off: 0, walk: false, auto: false, dist: 9, cur: 9 });
   follow.first = false;
   follow.velocity = 0;
@@ -74,7 +75,7 @@ export function prepare(win, game, name, sex) {
   me.wear(outfit);
   const cameras = zooms.map((dist) => ({
     rig: new follow.constructor(),
-    state: { h: 0, off: 0, pitch, dist, cur: dist, cz: z, cl: 0 },
+    state: { h, off: 0, pitch, dist, cur: dist, cz: z, cl: 0 },
     old: dist
   }));
   const frames = [];
@@ -84,7 +85,7 @@ export function prepare(win, game, name, sex) {
   // Frame zero ends exactly one second of rest. Start on a full 4 ms tick.
   for (let i = 1 - rate; i <= Math.round(rate * seconds); i++) {
     const t = i / rate;
-    if (name === "cottage") {
+    if (name === "house") {
       const u = Math.min(1, Math.max(0, (t - 0.35) / 2.25));
       S.off = -Math.PI * (1 - u * u * (3 - 2 * u));
     } else if (i > 0) K.add("KeyW");
@@ -120,7 +121,7 @@ export function prepare(win, game, name, sex) {
     });
   }
   K.clear();
-  own.reset(own.epoch + 1, { x, y, z, h: 0 });
+  own.reset(own.epoch + 1, { x, y, z, h });
   return frames;
 }
 

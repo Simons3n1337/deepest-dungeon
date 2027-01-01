@@ -1,6 +1,6 @@
 // The big map on M: the whole island as it is painted on paper (public/map_world.webp, tools/mapdraw.py), its places by name, you as the arrow, your group as dots. A click shows your group that spot, as on the small map. It hangs in the map window of ui/windows.js, where the chalk plan of a dungeon hangs down there.
 import { mate } from "./ui/chalk.js"; import { ISLE } from "./solids.js"; import { placeAt, risk } from "./signs.js";
-const VIEW = { x: -505, y: -110, w: 1050, h: 700 }, LABEL = { "The Cottage": [0, -24], "The Village": [-62, 40], "The Mere": [4, 2], "The Old Fields": [4, 60], "The Ruins": [6, 62], "The South Meadows": [16, 6] };      // where a name is written, metres away from the middle of its place
+const VIEW = { x: -505, y: -110, w: 1050, h: 700 }, LABEL = { "The Old Lantern": [0, -24], "The Village": [-62, 40], "The Mere": [4, 2], "The Old Fields": [4, 60], "The Ruins": [6, 62], "The South Meadows": [16, 6] };      // where a name is written, metres away from the middle of its place
 const el = (tag, cls, text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 // ways: other doors into the ground, drawn like the vault but smaller
 export function atlas({ G, S, net = { say() {} }, party = { list: [] }, round, door, ways = [], back = () => {} }) {

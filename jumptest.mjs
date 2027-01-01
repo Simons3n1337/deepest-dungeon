@@ -26,7 +26,7 @@ try {
     me.step = (...a) => { step(...a); const h = at("pelvis"); L.push([id ? net.people.get(id).clock.now : net.own.time, at("foot_l") - h, at("foot_r") - h, h - me.y, me.air ? 1 : 0, me.lt, me.lr, me.reachk ?? 0, me.y, me.motion, a[0]]); }; }, id);
   await note(A, 0); await note(B, id); const jump = async after => { await A.keyboard.press("Space", { delay: 40 }); await wait(after); };
   await wait(900); for (let i = 0; i < 3; i++) await jump(1900); await A.keyboard.down("KeyS"); await wait(500); await A.keyboard.up("KeyS");
-  // Run away from the cottage. The eaves can now interrupt a full jump.
+  // Run where nothing stands in the way.
   // Tests for interrupted jumps run separately in tests/terrain.test.js.
   for (const page of [A, B]) await page.evaluate(() => { window.__t.S.h = Math.PI; });
   await wait(500); await Promise.all([A.keyboard.down("KeyW"), B.keyboard.down("KeyW")]); await wait(500); await A.keyboard.down("Space"); await wait(3150); await A.keyboard.up("Space"); await Promise.all([A.keyboard.up("KeyW"), B.keyboard.up("KeyW")]); await wait(1600);      // Ben runs alongside: who is more than 12 m from the camera is posed only every second picture (far, main.js)

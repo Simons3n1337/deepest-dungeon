@@ -101,8 +101,8 @@ try {
       const jump = prepare(win, game, "jump", sex);
       const arch = prepare(win, game, "arch", sex);
       const pulls = arch.slice(1).map((f, i) => arch[i].views[1].distance - f.views[1].distance);
-      const cottage = prepare(win, game, "cottage", sex);
-      const distances = cottage.map((f) => f.views[1].distance);
+      const house = prepare(win, game, "house", sex);
+      const distances = house.map((f) => f.views[1].distance);
       result.push({
         sex,
         size,
@@ -115,9 +115,9 @@ try {
         jumpLength: jump.at(-1).length,
         peakPull: Math.max(...pulls),
         archDistance: arch[168].views[1].distance,
-        cottageNear: Math.min(...distances),
-        cottageEnd: distances.at(-1),
-        stationary: cottage.at(-1).length
+        houseNear: Math.min(...distances),
+        houseEnd: distances.at(-1),
+        stationary: house.at(-1).length
       });
     }
     return result;
@@ -133,7 +133,7 @@ try {
     assert.deepEqual([r.launch, r.touch], [99, 146]);
     assert.ok(Math.abs(r.jumpLength - r.length) < 1e-6);
     assert.ok(r.peakPull < 1 && r.archDistance > 3 && r.archDistance < 5);
-    assert.ok(r.cottageNear < 4 && r.cottageEnd === 9 && r.stationary < 0.0001);
+    assert.ok(r.houseNear < 4 && r.houseEnd === 9 && r.stationary < 0.0001);
   }
   assert.equal((await ui()).saved, "9.23");
   assert.deepEqual(errors, []);

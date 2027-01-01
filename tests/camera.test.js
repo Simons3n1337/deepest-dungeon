@@ -6,6 +6,7 @@ import { makeContacts } from "../shared/contacts.js";
 import { newMover, PACE, packTurn } from "../shared/move.js";
 import { Own } from "../net.js";
 import { landHeight } from "../footing.js";
+import { WALL } from "./spots.js";
 
 const distances = [5.6, 9, 13.7];
 const arm = (yaw = 0, pitch = 0.2) => ({
@@ -47,11 +48,11 @@ test("a near miss by the shoulder keeps the selected distance", () => {
   }
 });
 
-test("the cottage lets the camera look out from the eaves and stops the reverse view", () => {
-  const spot = head(1.95, -0.435);
+test("a house lets the camera look out from the eaves and stops the reverse view", () => {
+  const spot = head(WALL.x, WALL.y);
   for (const d of distances) {
-    expect(cameraLimit(spot, arm(), d)).toBe(d);
-    expect(cameraLimit(spot, arm(Math.PI), d)).toBeLessThan(0.75);
+    expect(cameraLimit(spot, arm(WALL.h), d)).toBe(d);
+    expect(cameraLimit(spot, arm(WALL.h + Math.PI), d)).toBeLessThan(0.75);
   }
 });
 

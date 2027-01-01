@@ -1,5 +1,5 @@
 // The island keeps inexpensive blockers for navigation. Player feet and
-// headroom also use the cottage props, the arch and the tops of low solids.
+// headroom also use the post of the lamp, the arch and the tops of low solids.
 import { makeContacts, R } from "./contacts.js";
 import { SOLIDS, GABLES, RUIN, gz, push, limit, file } from "../solids.js";
 

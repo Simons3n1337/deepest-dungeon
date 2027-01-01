@@ -17,7 +17,7 @@ const camp = (band, [x, y], from, to, turn = .4) => [2.7, 2.7, 9.5, 10.5, 9.5, 1
 const patrol = (band, level, ...points) => { const way = points.map(([x, y]) => { const p = near(x, y); return [p.x, p.y]; }); return [foe(band, level, { x: way[0][0], y: way[0][1], patrol: [...way, ...way.slice(1, -1).reverse()] })]; };
 const [C1, C2, C3, C4, C5, C6] = ISLE.camps;
 export const FOES = [
-  // round the cottage
+  // round the old lantern
   ...alone("scavenger", [-25, 13, 1], [-23, 31, 1], [31, 34, 1], [28, 15, 1], [19, 33, 2], [40, 24, 2], [-38, 16, 2], [4, 47, 2], [-31, 44, 3]),
   // the south meadows
   ...camp("robber", C1, 3, 4), ...camp("robber", C2, 4, 6, 2), ...camp("robber", C3, 6, 8, 1.2),

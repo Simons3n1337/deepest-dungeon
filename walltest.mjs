@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const origin = "http://127.0.0.1:" + (process.env.PAGE ?? 5204);
 const port = "5306";
-const child = spawn("bun", ["tests/cottage-server.js"], {
+const child = spawn("bun", ["tests/wall-server.js"], {
   env: { ...process.env, PAGES: origin, PORT: port, DB: ":memory:" },
   stdio: ["ignore", "ignore", "inherit"]
 });
@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
 try {
   for (let i = 0; i < 100; i++) {
-    if (child.exitCode !== null) throw Error("Cottage test server stopped");
+    if (child.exitCode !== null) throw Error("Test server stopped");
     try {
       if ((await fetch("http://127.0.0.1:" + port + "/")).ok) break;
     } catch {}
@@ -72,7 +72,7 @@ try {
   // can already be moving, so the first recorded start is the reverse.
   for (const p of [A, B]) await p.waitForFunction(() => window.framesSeen.length >= 8 && !window.framesSeen.at(-1).go);
   await A.keyboard.down("w");
-  await A.waitForFunction(() => __t.S.y > -0.45 && __t.S.speed < 0.12, null, { timeout: 4000 });
+  await A.waitForFunction(() => (window.ran ||= __t.S.speed > 4) && __t.S.speed < 0.12, null, { timeout: 4000 });
   await wait(340);
   await A.keyboard.down("Space");
   await wait(510);

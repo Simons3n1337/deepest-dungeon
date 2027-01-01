@@ -1,15 +1,16 @@
 import { test, expect } from "bun:test";
 import { Input } from "../input.js";
 import { Net, Own } from "../net.js";
-import { newMover, PACE, UNIT, PLACE } from "../shared/move.js";
+import { newMover, packTurn, PACE, UNIT, PLACE } from "../shared/move.js";
 import { QUANTUM, LIMIT, landing, advance } from "../shared/fixed.js";
 import { readSteps, writeSteps } from "../shared/proto.js";
 import { MAPS } from "../shared/maps.js";
 import { World } from "../server/world.js";
+import { FENCE } from "./spots.js";
 
 const flat = { push() {}, floorAt: () => 0 };
 const rates = [10, 15, 20, 30, 60, 75, 120, 144, 165, 240, 360, [6, 9, 20, 85, 1, 120, 5]];
-const fence = y => ({ x: -2.5, y, z: MAPS.island.gz(-2.5, y), h: 0 });
+const fence = d => { const p = FENCE.back(.325 + d); return { ...p, z: MAPS.island.gz(p.x, p.y) }; };      // d metres before the low wall of the churchyard
 const tap = [[0, "KeyW", true], [0, "Space", true], [100, "Space", false], [500, "KeyW", false]];
 
 // Supply events only when a browser would have received them. Compare simulated
@@ -46,18 +47,19 @@ function run(rate, events, duration = 1000, at = {}, map = flat) {
   return { own, contacts, units, minSpeed, state: [...PLACE, "h", "off", "auto", "walk"].map(k => S[k]) };
 }
 
-test("cottage fence: the same 402 approaches land on the same side of the lip", () => {
-  // Include the original benchmark and both boundaries of the lower, visible rail.
+test("low wall: the same 402 approaches land on the same side of the lip", () => {
+  // Both boundaries: just too far to get on top, and just near enough to fly over.
   const surfaces = new Set();
-  for (const mm of [...Array.from({ length: 201 }, (_, i) => i-3300),
-                    ...Array.from({ length: 201 }, (_, i) => i-3770)]) {
+  for (const mm of [...Array.from({ length: 201 }, (_, i) => i+3600),
+                    ...Array.from({ length: 201 }, (_, i) => i+4510)]) {
     const start = fence(mm / 1000);
     const jump = fps => run(fps, tap, 900, start, MAPS.island).contacts;
     const base = jump(60);
     expect(base.length).toBe(1);
-    surfaces.add(base[0][1] > .5);
-    if (mm === -3227) expect(base[0][1]).toBeLessThan(.1);
-    if (mm === -3600) expect(base[0][1]).toBeCloseTo(.844, 2);
+    const up = base[0][1] - FENCE.z;
+    surfaces.add(up > .5);
+    if (mm === 3610) expect(up).toBeLessThan(.1);
+    if (mm === 3790) expect(up).toBeCloseTo(FENCE.up, 2);
     for (const fps of [30, 120, 144, 240]) expect(jump(fps)).toEqual(base);
   }
   expect(surfaces.size).toBe(2);
@@ -102,12 +104,13 @@ test("timestamped turns, both mouse buttons, autorun, walk, strafing and hops", 
 });
 
 test("forecast uses the same fence contact tick even when entering support below the top", () => {
-  const S = newMover(fence(-3.6)), map = MAPS.island;
-  for (let i = 1; i <= 171; i++) {
-    advance(S, { n: QUANTUM, turn: 0, f: i <= 125 ? 1 : 0, s: 0, jump: i === 1 }, map);
-    if (i < 171) expect(landing(S, map)).toBeCloseTo((171 - i) * .004, 8);
+  const S = newMover(fence(4.55)), map = MAPS.island, end = 176;
+  for (let i = 1; i <= end; i++) {
+    advance(S, { n: QUANTUM, turn: packTurn(FENCE.h), f: i <= 125 ? 1 : 0, s: 0, jump: i === 1 }, map);
+    if (i < end) expect(landing(S, map)).toBeCloseTo((end - i) * .004, 8);
   }
-  expect(S.touch.z).toBeCloseTo(.844, 2);
+  expect(S.touch.z - FENCE.z).toBeGreaterThan(.7);
+  expect(S.touch.z - FENCE.z).toBeLessThan(FENCE.up - .03);
   expect(landing(S, map)).toBeUndefined();
 });
 
@@ -119,7 +122,7 @@ test("wire rejects partial ticks, and server repeats the recorded fence jump exa
   world.step(1);
   const p = world.join({ name: "Runner", guest: true }, () => {}, world.time);
   for (const rate of rates) {
-    const start = fence(-3.6);
+    const start = fence(4.1);
     p.place.putAt(p, start);
     const r = run(rate, tap, 900, start, MAPS.island);
     const first = p.ack + 1;
@@ -130,7 +133,7 @@ test("wire rejects partial ticks, and server repeats the recorded fence jump exa
     const news = [];
     p.run(world.time + 1, 1, MAPS.island, news);
     expect(p.dropped).toBe(0);
-    expect(news.some(q => q.mark && !q.air && Math.abs(q.z - .844) < .005)).toBe(true);
+    expect(news.some(q => q.mark && !q.air && Math.abs(q.z - FENCE.z - FENCE.up) < .01)).toBe(true);
     expect(r.own.note(p.S)).toEqual(r.own.note(r.own.S));
   }
 });

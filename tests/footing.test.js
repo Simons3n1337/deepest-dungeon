@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { fitFeet, surface } from "../footing.js";
 import { gz } from "../solids.js";
+import { CRATE } from "./spots.js";
 
 // Small independent rig. Baked animation normally supplies fresh world-space
 // positions and rotations on every draw, before any terrain correction.
@@ -153,7 +154,7 @@ test("swinging feet are not pinned to terrain and straight knees retain a bend d
   for (const s of rig.soles) expect(b.pos[s.k * 3 + 2]).toBeLessThan(0);
   expect(b.m.every(Number.isFinite)).toBe(true);
 });
-test("ground triangles use the rendered diagonal and the cottage board is separate from the soil", () => {
+test("ground triangles use the rendered diagonal and the top of a crate is separate from the soil", () => {
   const x = -43,
     y = 181,
     h = gz(x, y);
@@ -162,8 +163,8 @@ test("ground triangles use the rendered diagonal and the cottage board is separa
     0.35 * gz(x + 1, y + 1) + 0.3 * gz(x + 1, y) + 0.35 * gz(x, y + 1),
     6
   );
-  expect(surface(3.52, 0.92, 0.49)).toBeCloseTo(0.48848, 4);
-  expect(surface(4.2, 1.1, 0.49)).toBeUndefined();
+  expect(surface(CRATE.x, -CRATE.y, CRATE.z + CRATE.up)).toBeCloseTo(CRATE.z + CRATE.up, 4);
+  expect(surface(CRATE.x + 0.7, -CRATE.y, CRATE.z + CRATE.up)).toBeUndefined();
 });
 test("an extreme incline only shortens the stride along the slope and keeps every bone connected", () => {
   for (const sign of [-1, 1]) {

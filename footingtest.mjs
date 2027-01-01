@@ -3,6 +3,7 @@
 // boot vertices, the movement and camera path, and the cloth bone palette.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { CRATE, BOX } from "./tests/spots.js";
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/google-chrome",
@@ -14,7 +15,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${process.env.PAGE ?? 5202}/?bench&crowd=0`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async ({ CRATE, RIM }) => {
     window.__hold = true;
     const { me, crowd, swap, frame, scene, engine, S, K, own, gz, BONES, cam } = window.__t;
     engine.stopRenderLoop();
@@ -59,7 +60,7 @@ try {
       return min;
     }
     // Independent check of the sampler against the actual near terrain
-    // vertex/index buffers, including the half-metre cells by the cottage.
+    // vertex/index buffers, including the half-metre cells round the beginning.
     const { isle } = window.__t;
     let triangles = 0,
       heightError = 0;
@@ -108,8 +109,8 @@ try {
         const places = [
           ["hill", -43, 181],
           ["flat", -3, -5],
-          ["crate", 3.52, -0.92],
-          ["rim", 0.66, -0.87]
+          ["crate", CRATE.x, CRATE.y],
+          ["rim", RIM.x, RIM.y]
         ];
         for (const [name, x, y] of places) {
           const height = own.map.floorAt(x, y, gz(x, y) + 1.2);
@@ -199,7 +200,7 @@ try {
       }
     }
     return { checks, finite, maxEdgeDrop, replays, triangles, heightError };
-  });
+  }, { CRATE: { x: CRATE.x, y: CRATE.y }, RIM: BOX.back(0.2) });
   assert.deepEqual(errors, []);
   console.log("Ground triangles", result.triangles, "worst error (m)", result.heightError);
   assert.ok(result.heightError < 0.00001);

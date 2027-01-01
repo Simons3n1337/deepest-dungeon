@@ -9,6 +9,7 @@ import { QUANTUM, SECONDS, landing } from "../shared/fixed.js";
 import { writeWorld, readWorld, writeSamples, readSteps, TICK } from "../shared/proto.js";
 import { MAPS } from "../shared/maps.js";
 import { field } from "./field.js";
+import { EAVE, FENCE, CRATE } from "./spots.js";
 
 const open = field(14);
 export const routes = {
@@ -47,8 +48,7 @@ export const routes = {
   },
   chain: { ...open, keys: [[1596, "Space", 5168]] },
   wall: {
-    x: 1.95,
-    y: -4.5,
+    ...EAVE.back(4.065),
     keys: [
       [1184, "KeyW", 2344],
       [2032, "Space", 2244],
@@ -58,8 +58,7 @@ export const routes = {
     ]
   },
   eaves: {
-    x: 1.95,
-    y: -0.54,
+    ...EAVE.back(0.2),
     keys: [
       [1364, "Space", 3180],
       [3340, "Space", 3440],
@@ -77,8 +76,7 @@ export const routes = {
     ]
   },
   rail: {
-    x: -2.5,
-    y: -3.6,
+    ...FENCE.back(4.425),
     keys: [
       [1368, "KeyW", 1868],
       [1368, "Space", 1468],
@@ -87,8 +85,7 @@ export const routes = {
     ]
   },
   crate: {
-    x: 3.52,
-    y: -3.227,
+    ...CRATE.back(1.98),
     keys: [
       [1476, "KeyW", 1844],
       [2912, "KeyS", 3612],

@@ -17,7 +17,7 @@ export const MAPS = {
     },
     floorAt(x, y, z) { return terrain.support(x, y, z + LOW + .06, R, z + .06) ?? (steep(x, y) ? gz(x, y) - 1 : gz(x, y)); },
     blocked, gz, steep, push(p, z, r, ax, ay) { push(p, z, r); if (ax !== undefined) limit(p, ax, ay, z); }, keepIn(p) { p.x = within(p.x, x0); p.y = within(p.y, y0); }, wet: (x, y, most = .4) => deep(x, y) > most,
-    start: { x: BEGIN.x, y: BEGIN.y, h: BEGIN.h }, havens: [{ x: BEGIN.x, y: BEGIN.y, h: BEGIN.h, name: "the cottage" }, { x: -58.5, y: 149.5, h: 0, name: "the village" }, { x: 128, y: 338, h: 0, name: "the graveyard" }] },      // havens: the dead get up at the nearest one
+    start: { x: BEGIN.x, y: BEGIN.y, h: BEGIN.h }, havens: [{ x: BEGIN.x, y: BEGIN.y, h: BEGIN.h, name: "the old lantern" }, { x: -58.5, y: 149.5, h: 0, name: "the village" }, { x: 128, y: 338, h: 0, name: "the graveyard" }] },      // havens: the dead get up at the nearest one
 };
 // can somebody stand here with some room around: nothing solid, no water, no steep slope?
 export function roomy(map, x, y, room = .5) {

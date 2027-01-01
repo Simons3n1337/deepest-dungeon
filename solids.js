@@ -5,7 +5,7 @@ const onServer = typeof window === "undefined"; export const file = async f => {
 const [info, heights, stood, wild, extra, built] = await Promise.all(["land.json", "land.bin", "stand.json", "nature.json", "extra.json", "village.json"].map(file)), read = b => JSON.parse(new TextDecoder().decode(b));
 export const ISLE = read(info); const HH = new Uint16Array(heights), { n: N, x0: X0, y0: Y0, lo: LO, hi: HI, sea: SEA, mere: MERE, arch: [AX, AY] } = ISLE, K = (HI - LO)/65535;
 export const landAt = (x, y) => { const u = Math.max(0, Math.min(N - 1.001, x - X0)), v = Math.max(0, Math.min(N - 1.001, y - Y0)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j*N + i; return LO + K*((HH[o]*(1 - a) + HH[o + 1]*a)*(1 - b) + (HH[o + N]*(1 - a) + HH[o + N + 1]*a)*b); };
-export const gz = (x, y) => { let z = landAt(x, y); if (x > AX - 2.2 && x < AX + 2.2 && y > AY + 2.5 && y < AY + 13.8) return z + .09*Math.min(1, (y - AY - 2.5)/.5, (AY + 13.8 - y)/.5); if (x > -4 && x < 13 && y > -4 && y < 8) { const hd = Math.hypot(Math.max(-.13 - x, x - 3.95, 0), Math.max(-.13 - y, y - 2.35, 0)), td = Math.max(0, Math.hypot(x - 7.9, y - 2.6) - .4); z += .075*Math.exp(-hd/.30) + .12*Math.exp(-td/.45); } return z; };
+export const gz = (x, y) => { let z = landAt(x, y); if (x > AX - 2.2 && x < AX + 2.2 && y > AY + 2.5 && y < AY + 13.8) return z + .09*Math.min(1, (y - AY - 2.5)/.5, (AY + 13.8 - y)/.5); if (x > 2 && x < 14 && y > -4 && y < 9) z += .12*Math.exp(-Math.max(0, Math.hypot(x - 7.9, y - 2.6) - .4)/.45);      /* the foot of the old tree */ return z; };
 export const deep = (x, y) => { const z = landAt(x, y); return Math.hypot((x - MERE.x)/MERE.rx, (y - MERE.y)/MERE.ry) < 1.15 ? MERE.z - z : SEA - z; };       // metres of water over the ground
 // ---- solid things. top: height of the upper side; tall: nobody gets on top; cam: up to where it stops the camera; plant, foot, low: trunks with roots
 export const SOLIDS = [], CELL = 8, grid = new Map(), key = (i, j) => i*4096 + j, none = [];
@@ -15,16 +15,12 @@ export const obb = (x, y, deg, hx, hy, top, more) => ({ x, y, a: deg*Math.PI/180
 export const box = (x0, y0, x1, y1, top, more) => obb((x0 + x1)/2, (y0 + y1)/2, 0, Math.abs(x1 - x0)/2, Math.abs(y1 - y0)/2, top, more);
 export const wall = (x0, y0, x1, y1, top, more) => obb((x0 + x1)/2, (y0 + y1)/2, Math.atan2(y1 - y0, x1 - x0)*180/Math.PI, Math.hypot(x1 - x0, y1 - y0)/2, .07, top, more);
 const T = { tall: true };
-for (const s of [box(-.13, -.13, 3.95, 2.33, 9, { ...T, cam: 2.6 }), wall(-.16, .60, -1.76, .64, 1.25), wall(-1.76, .64, -3.42, .90, 1.25), wall(-3.42, .90, -5.0, 1.40, 1.25), round(.66, -.62, .30, .87), obb(-3.05, -.42, -22, .44, .33, .74), obb(2.72, -.62, 7, .44, .36, .66), obb(3.52, -.92, -21, .35, .28, .47), round(-1.75, -1.30, .10, 9, { ...T, cam: 2.6 }), round(7.9, 2.6, .46, 9, { ...T, cam: 2.6 })]) add(s);
-// Navigation uses the coarse cottage props. Feet use the model's actual
-// rail, post, barrel and crate triangles, under the same step rule as stairs.
-for (const s of SOLIDS.slice(1,8)) s.detailed = true;
-// the ruins stood behind the cottage once; now they crown the hill in the north. RUIN = how far they moved
+// where everybody begins: the post of the lamp, which feet touch by its own triangles (contacts.bin), and the old bare tree
+add(round(-1.75, -1.30, .10, 9, { ...T, cam: 2.6 })); add(round(7.9, 2.6, .46, 9, { ...T, cam: 2.6 }));
+// the ruins stood near the beginning once; now they crown the hill in the north. RUIN = how far they moved
 export const RUIN = { x: ISLE.arch[0] + 3.55, y: ISLE.arch[1] - 30.4, z: 39.9 };
 { const x = RUIN.x, y = RUIN.y, m = { ...T, cam: 44 + 8.5 }; for (const s of [round(x - .4, y + 30, 2.05, 90, m), round(x + 6.2, y + 32, 1.45, 90, m), box(x - 9.8, y + 30, x - 5.55, y + 31.1, 90, m), box(x - 5.55, y + 30, x - 4.5, y + 31.1, 90, m), box(x - 2.75, y + 30, x - 1.85, y + 31.1, 90, m), box(x + 1.7, y + 30.4, x + 5.95, y + 31.5, 90, m)]) add(s); }
-// ---- the houses of the village are the cottage again: turned, mirrored, longer or lower. Every one brings its walls, barrels, fence and roof
-export const ROOFS = [], GABLES = [];      // GABLES: roofs of the village (village.js)
-{ const cot = SOLIDS.slice(0, 9), cx = 1.91, cy = 1.1; for (const [X, Y, deg, sx, sy, sz, fence] of ISLE.houses) { const a = deg*Math.PI/180, c = Math.cos(a), n = Math.sin(a), g = gz(X, Y); cot.forEach((s, i) => { if (!fence && i > 0 && i < 4) return; const u = (s.x - cx)*sx, v = (s.y - cy)*sy, x = X + u*c - v*n, y = Y + u*n + v*c, m = { ...s, x, y, top: g + s.top*sz }; if (s.cam) m.cam = g + s.cam*sz; if (s.r) m.r = s.r*Math.abs(sx); else { m.a = a + s.a*Math.sign(sx); m.hx = s.hx*Math.abs(sx); m.hy = s.hy*sy; } add(m); }); ROOFS.push({ x: X, y: Y, a, hx: 2.45*Math.abs(sx), hy: 1.6*sy, g, sy, sz }); } }
+export const GABLES = [];      // roofs of the village (village.js) and of the gate
 // ---- the stairs down to the vault: walls on both sides, the door at the end
 { const m = { tall: true, cam: 44.7 }; for (const s of [box(AX - 3.2, AY + 1.0, AX - 2.03, AY + 17, 90, m), box(AX + 2.03, AY + 1.0, AX + 3.2, AY + 17, 90, m), box(AX - 3, AY + 15.85, AX - 1.28, AY + 17, 90, m), box(AX + 1.28, AY + 15.85, AX + 3, AY + 17, 90, m), box(AX - 2, AY + 16.3, AX + 2, AY + 17.3, 90, m)]) add(s); }
 const local = (s, x, y) => { const c = Math.cos(s.a), n = Math.sin(s.a), dx = x - s.x, dy = y - s.y; return [dx*c + dy*n, dy*c - dx*n, c, n]; };
@@ -64,14 +60,6 @@ export function limit(p, ax, ay, z) {
 export function blocked(x, y, z, pad = 0) {
   if (z < gz(x, y) + .22 + pad) return true;
   const roofY = v => Math.max(0, Math.abs(v) - pad);
-  if (x > -.5 - pad && x < 4.4 + pad && y > -.5 - pad && y < 2.7 + pad &&
-      z - pad < 4.25 - roofY(y - 1.1)*1.22) return true;
-  for (const s of ROOFS) {
-    if (Math.abs(x - s.x) > 4 + pad || Math.abs(y - s.y) > 4 + pad) continue;
-    const [u, v] = local(s, x, y);
-    if (Math.abs(u) < s.hx + pad && Math.abs(v) < s.hy + pad &&
-        z - s.g - pad < (4.25 - roofY(v)/s.sy*1.22)*s.sz) return true;
-  }
   for (const s of GABLES) {
     if (Math.abs(x - s.x) > 14 + pad || Math.abs(y - s.y) > 14 + pad) continue;
     const [u, v] = local(s, x, y);

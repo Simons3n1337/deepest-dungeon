@@ -45,7 +45,7 @@ function updateButtons() {
   el("use").hidden = all && !compare;
   el("use").textContent = "Save " + zooms[choice] + " m and play ↗";
   el("facts").textContent =
-    (name === "cottage" ? "Standing" : "6.4 m/s") +
+    (name === "house" ? "Standing" : "6.4 m/s") +
     "  ·  " +
     Math.round((pitch * 180) / Math.PI) +
     "° pitch  ·  54° vertical field of view";

@@ -5,6 +5,8 @@ import { MAPS } from "../shared/maps.js";
 import { newMover, packTurn, PACE, GRAVITY } from "../shared/move.js";
 import { writeWorld, readWorld } from "../shared/proto.js";
 
+import { EAVE, FENCE, CRATE, BOX } from "./spots.js";
+
 const island = MAPS.island;
 const scene = (...boxes) => {
   const world = makeContacts(() => 0);
@@ -124,19 +126,23 @@ test("a ramp below 50 degrees supports feet, a steeper face does not", () => {
   }
 });
 
-test("a real low fence, a crate and the clear side of a barrel all take the player's weight", () => {
-  for (const [x, y, low, high] of [
-    [-0.9, -3.227, 0.8, 1.2],
-    [3.52, -3.227, 0.46, 0.54],
-    [0.66, -3.227, 0.85, 0.92]
+test("a real low wall, a crate and a box all take the player's weight", () => {
+  for (const [on, half] of [
+    [FENCE, 0.325],
+    [CRATE, 0.28],
+    [BOX, 0.26]
   ]) {
-    const s = newMover({ x, y, z: island.gz(x, y) });
-    const result = play(island, s, 250, { f: 1 });
-    expect(result.high).toBeGreaterThan(low);
-    expect(result.high).toBeLessThan(high);
-    if (x < 0) expect(s.y).toBeGreaterThan(1.5);
-    else expect(s.z).toBeGreaterThan(low);
+    const { x, y, h } = on.back(half + 2);
+    const s = newMover({ x, y, h, z: island.gz(x, y) });
+    const turn = packTurn(h);
+    const steps = Math.round((half + 2) / PACE.run / SECONDS);
+    const up = play(island, s, steps, { f: 1, turn });
+    expect(s.z - on.z).toBeCloseTo(on.up, 2);
+    expect(up.high - on.z).toBeLessThan(on.up + 0.05);
     expect(island.fits(s.x, s.y, s.z)).toBe(true);
+    play(island, s, 120, { f: 1, turn });
+    expect(Math.hypot(s.x - x, s.y - y)).toBeGreaterThan(half * 2 + 3);
+    expect(s.z).toBeLessThan(island.gz(s.x, s.y) + 0.1);
   }
 });
 
@@ -164,21 +170,22 @@ test("server corrections retain falling and wedge state, excluding display offse
 });
 
 test("holding Space under the eave stops after one bump, then resumes outside", () => {
-  const x = 1.95,
-    y = -0.54;
-  const s = newMover({ x, y, z: island.gz(x, y) });
+  const { x, y, h } = EAVE.back(0.2),
+    turn = packTurn(h);
+  const s = newMover({ x, y, h, z: island.gz(x, y) }),
+    ground = s.z;
   let lands = 0;
   for (let i = 0; i < 760; i++) {
-    advance(s, { n: QUANTUM, f: 0, s: 0, turn: 0, jump: true }, island);
+    advance(s, { n: QUANTUM, f: 0, s: 0, turn, jump: true }, island);
     if (s.touch) lands++;
   }
   expect(lands).toBe(1);
   expect(s.air).toBe(false);
   expect(s.bumped).toBe(true);
-  play(island, s, 1);
+  play(island, s, 1, { turn });
   expect(s.bumped).toBe(false);
-  expect(play(island, s, 100, { jump: true }).first).not.toBeNull();
-  const out = play(island, s, 300, { jump: true, f: -1 });
-  expect(out.high).toBeGreaterThan(1.3);
+  expect(play(island, s, 100, { jump: true, turn }).first).not.toBeNull();
+  const out = play(island, s, 300, { jump: true, f: -1, turn });
+  expect(out.high - ground).toBeGreaterThan(1.3);
   expect(s.bumped).toBe(false);
 });

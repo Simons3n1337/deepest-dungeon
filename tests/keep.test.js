@@ -1,4 +1,4 @@
-import { BEGIN } from "../shared/doors.js"; import { test, expect } from "bun:test"; import { Store } from "../server/store.js"; import { World, cleanText } from "../server/world.js"; import { Database } from "bun:sqlite"; import { rmSync, readFileSync } from "node:fs"; import { TICK } from "../shared/proto.js"; import { MAPS, roomy, haven } from "../shared/maps.js"; import { SOLIDS } from "../solids.js"; import { newMover, step } from "../shared/move.js"; import { field } from "./field.js"; import { KINDS } from "../server/kinds.js";
+import { BEGIN } from "../shared/doors.js"; import { WALL, FENCE, CRATE, BOX } from "./spots.js"; import { test, expect } from "bun:test"; import { Store } from "../server/store.js"; import { World, cleanText } from "../server/world.js"; import { Database } from "bun:sqlite"; import { rmSync, readFileSync } from "node:fs"; import { TICK } from "../shared/proto.js"; import { MAPS, roomy, haven } from "../shared/maps.js"; import { SOLIDS } from "../solids.js"; import { newMover, step } from "../shared/move.js"; import { field } from "./field.js"; import { KINDS } from "../server/kinds.js";
 const file = new URL(`../work/test_keep_${process.pid}.db`, import.meta.url).pathname, wipe = () => { for (const e of ["", "-wal", "-shm"]) rmSync(file + e, { force: true }); };
 const enter = (w, hello = {}) => { const heard = [], p = w.join({ type: "hello", ...hello }, x => { if (typeof x === "string") heard.push(JSON.parse(x)); }, w.time); return { p, heard, key: heard[0].key, guest: heard[0].guest, said: () => heard.filter(m => m.type === "said" || m.type === "note") }; }, pass = (w, s) => { for (let i = 0; i < s/TICK; i++) w.step(w.time + TICK); };
 test("a character is still there after the server was restarted: name, looks, weapon, health and spot", () => {
@@ -11,7 +11,7 @@ test("a second window is a guest and is never kept", () => { const store = new S
 test("in a place of your own the kept spot is the one on the island; the dead get up at the nearest haven; it is kept every half minute", () => {
   const store = new Store(), w = new World({ store }); w.step(1); const a = enter(w, {}); w.step(1.05); Object.assign(a.p.S, { x: -15, y: -4, z: .4 }); w.ask(a.p, { type: "go", kind: "own" }); Object.assign(a.p.S, { x: 9, y: 9 }); pass(w, 31); expect(store.find("browser", a.key).at.x).toBeCloseTo(-15, 5);
   w.ask(a.p, { type: "go", kind: "island" }); w.step(w.time + TICK); a.p.unit.hp = 0; w.leave(a.p); const k = store.find("browser", a.key); expect(k.hp).toBe(80); expect(Math.hypot(k.at.x - BEGIN.x, k.at.y - BEGIN.y + 1)).toBeLessThan(3); const b = enter(w, { key: a.key }); expect(b.p.unit.hp).toBe(80); expect(Math.hypot(b.p.S.x - BEGIN.x, b.p.S.y - BEGIN.y + 1)).toBeLessThan(3); });
-test("a spot inside a wall, or no spot at all, is put right", () => { const w = new World(); const s = w.settle({ x: 2, y: 1, z: 0, h: 0 }); expect(s.x < -.4 || s.x > 4.2 || s.y < -.4 || s.y > 2.6).toBe(true); expect(Number.isFinite(w.settle({ x: null, y: 1, z: 0, h: 0 }).x)).toBe(true); });
+test("a spot inside a wall, or no spot at all, is put right", () => { const w = new World(); const at = WALL.back(-.6), s = w.settle({ ...at, z: WALL.z }); expect(MAPS.island.fits(at.x, at.y, WALL.z)).toBe(false); expect(MAPS.island.fits(s.x, s.y, s.z)).toBe(true); expect(Math.hypot(s.x - at.x, s.y - at.y)).toBeGreaterThan(.5); expect(Number.isFinite(w.settle({ x: null, y: 1, z: 0, h: 0 }).x)).toBe(true); });
 test("a file from a newer server is refused, not spoiled", () => { wipe(); const db = new Database(file); db.exec("pragma user_version = 7"); db.close(); expect(() => new Store(file)).toThrow("newer"); wipe(); });
 
 const trio = () => { const w = new World(); w.step(1); const a = enter(w, { name: "Ann" }), b = enter(w, { name: "Old Tom" }), c = enter(w, { name: "Old" }); w.step(1.05); Object.assign(a.p.S, { x: 0, y: -5 }); Object.assign(b.p.S, { x: 5, y: -5 }); Object.assign(c.p.S, { x: 0, y: 34 }); return { w, a, b, c }; };
@@ -29,17 +29,17 @@ test("a saved spot inside a house, a tree or the lake is put right, and one can 
   expect(bad).toEqual([]);
 });
 test("a good spot stays exactly where it was, also on top of something low", () => { const w = new World(), M = MAPS.island, f = field(14); expect(w.settle({ ...f, h: 2 })).toEqual({ ...f, h: 2 });
-  // The barrel centre is under the eave. Its outside lip has headroom.
-  for (const [x, y] of [[.66, -.87], [3.52, -.92], [-2.5, .76]]) {
-    const z = M.floorAt(x, y, 1.2), at = { x, y, z, h: 0 };
-    expect(z).toBeGreaterThan(.45);
+  for (const { x, y, z: ground, up } of [FENCE, CRATE, BOX]) {
+    const z = M.floorAt(x, y, ground + 1.2), at = { x, y, z, h: 0 };
+    expect(z - ground).toBeCloseTo(up, 2);
     expect(w.settle(at)).toEqual(at);
   }
-  const old = { x: .66, y: -.62, z: .87, h: 0 }, safe = w.settle(old);
+  // a bench under an eave, without headroom
+  const old = { x: -86.389, y: 168.290, z: 6.441, h: 0 }, safe = w.settle(old);
   expect(M.fits(old.x, old.y, old.z)).toBe(false);
   expect(M.fits(safe.x, safe.y, safe.z)).toBe(true);
   expect(Math.hypot(safe.x - old.x, safe.y - old.y)).toBeLessThan(2);
 });
-test("the dead get up at the nearest haven: at the cottage, in the village or at the graveyard", () => { const w = new World(), p = w.join({ name: "Fallen" }, () => {}, 0), M = MAPS.island; w.step(.05);
-  for (const [x, y, at, said] of [[20, 40, 0, "the cottage"], [-90, 180, 1, "the village"], [95, 440, 2, "the graveyard"]]) { expect(haven(M, { x, y }).name).toBe(said); p.place.putAt(p, { x, y, z: M.gz(x, y), h: 0 }); w.step(w.time + .05); p.unit.hp = 0; w.ask(p, { type: "revive" }); w.step(w.time + .05); const h = M.havens[at]; expect(p.unit.hp).toBeGreaterThan(0); expect(Math.hypot(p.S.x - h.x, p.S.y - h.y)).toBeLessThan(5); expect(roomy(M, p.S.x, p.S.y, .28)).toBe(true); }
+test("the dead get up at the nearest haven: at the old lantern, in the village or at the graveyard", () => { const w = new World(), p = w.join({ name: "Fallen" }, () => {}, 0), M = MAPS.island; w.step(.05);
+  for (const [x, y, at, said] of [[20, 40, 0, "the old lantern"], [-90, 180, 1, "the village"], [95, 440, 2, "the graveyard"]]) { expect(haven(M, { x, y }).name).toBe(said); p.place.putAt(p, { x, y, z: M.gz(x, y), h: 0 }); w.step(w.time + .05); p.unit.hp = 0; w.ask(p, { type: "revive" }); w.step(w.time + .05); const h = M.havens[at]; expect(p.unit.hp).toBeGreaterThan(0); expect(Math.hypot(p.S.x - h.x, p.S.y - h.y)).toBeLessThan(5); expect(roomy(M, p.S.x, p.S.y, .28)).toBe(true); }
 });

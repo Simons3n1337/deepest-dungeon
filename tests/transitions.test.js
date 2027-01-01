@@ -72,7 +72,7 @@ test("an entire landing and relaunch inside a command remain two distinct bounda
   expect(own.animation().landed).toBeUndefined();
 });
 
-test("pressing into the cottage reports the stop, and releasing against the wall reports the key change", () => {
+test("pressing into a house reports the stop, and releasing against the wall reports the key change", () => {
   const { seen, truth } = playback("wall", { owner: 30, viewer: 144 });
   const moving = (q) => q.speed > 0.12;
   const stop = (rows) => rows.find((q, i) => i && q.t > 4.5 && moving(rows[i - 1]) && !moving(q));

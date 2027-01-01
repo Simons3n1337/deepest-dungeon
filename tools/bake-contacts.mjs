@@ -35,4 +35,4 @@ for (const node of doc.nodes) {
 if (groups.some((g) => !g.length || g.length % 9)) throw Error("Missing contact triangles");
 const out = new Float32Array([groups[0].length, ...groups[0], ...groups[1]]);
 writeFileSync(file("contacts.bin"), out);
-console.log("Cottage and arch triangles", ...groups.map((g) => g.length / 9));
+console.log("Triangles of the lamp post and the arch", ...groups.map((g) => g.length / 9));
