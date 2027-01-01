@@ -1,5 +1,5 @@
 // Talking: the lines at the lower left, the box you type in, and what people nearby say over their heads. All text is put in as text, never as HTML.
-import { Matrix, Vector3 } from "@babylonjs/core";
+import { Matrix, Vector3 } from "@babylonjs/core"; import { visit } from "./doorway.js";
 const STAY = 18, KEEP = 100, HOW = { all: " (to all)", group: " (group)", from: " whispers", to: "To " }, TYPING = e => e.target instanceof HTMLInputElement && e.target.type !== "range";
 // what the box understands. Anything without a slash is said to those nearby
 export function understand(line, last = "") {
@@ -10,6 +10,7 @@ export function understand(line, last = "") {
   if (["accept", "decline", "leave"].includes(w)) return { group: { do: w } }; if (w === "kick" || w === "lead") return rest ? { group: { do: w, name: rest } } : { error: w === "kick" ? "/kick name: put somebody out of your group." : "/lead name: let somebody else lead the group." };
   if (w === "wear") /* for trying things out, see tryOn in server/world.js */ return { wear: rest.trim().toLowerCase() };
   if (w === "floor") /* for trying things out, see call in server/world.js */ return /^\d{1,2}$/.test(rest) ? { floor: +rest } : { error: "/floor number: to that floor of the dungeon at once. For trying things out." };
+  if (w === "dungeon") /* to look round the great dungeon of the late game, see visit in server/world.js */ return { visit: true };
   return { error: "/all words: to everybody.  /w name words: to one person.  /r words: answer a whisper.  /p words: to your group.  /invite name, /leave: groups." }; }
 
 export function talk({ net, G, cam, back }) {
@@ -22,10 +23,11 @@ export function talk({ net, G, cam, back }) {
   box.addEventListener("keydown", e => {
     if (e.isComposing) return; if (e.key === "Escape") { box.value = ""; close(); back(); } if (e.key === "Tab") e.preventDefault();
     if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); at = Math.max(0, Math.min(sent.length, at + (e.key === "ArrowUp" ? -1 : 1))); box.value = sent[at] ?? ""; }
-    if (e.key === "Enter") { e.preventDefault(); const m = understand(box.value, last); if (box.value.trim()) { sent.push(box.value.trim()); sent = sent.slice(-30); } if (m?.error) line("note", "", m.error); else if (m) { if (net.ready) net.say(m.wear !== undefined ? { type: "wear", what: m.wear } : m.group ? { type: "group", ...m.group } : m.floor !== undefined ? { type: "go", kind: "crypt", floor: m.floor, call: true } : { type: "talk", ...m }); else line("note", "", "Nobody hears you: there is no line to the server."); } box.value = ""; close(); back(); } });
+    if (e.key === "Enter") { e.preventDefault(); const m = understand(box.value, last); if (box.value.trim()) { sent.push(box.value.trim()); sent = sent.slice(-30); } if (m?.error) line("note", "", m.error); else if (m) { if (net.ready) net.say(m.visit ? { type: "go", kind: "deep", call: true } : m.wear !== undefined ? { type: "wear", what: m.wear } : m.group ? { type: "group", ...m.group } : m.floor !== undefined ? { type: "go", kind: "crypt", floor: m.floor, call: true } : { type: "talk", ...m }); else line("note", "", "Nobody hears you: there is no line to the server."); } box.value = ""; close(); back(); } });
   box.addEventListener("blur", () => close()); lines.addEventListener("mousedown", e => { if (e.target.dataset.name) e.preventDefault(); }); lines.addEventListener("click", e => { if (e.target.dataset.name) open(`/w ${e.target.dataset.name} `); });      // a click on a name whispers to them
   const say = (id, text) => { let s = speech.get(id); if (!s) { const el = document.createElement("div"); el.className = "speech note"; el.hidden = true; U.root.append(el); speech.set(id, s = { el }); } s.el.textContent = text.length > 110 ? text.slice(0, 108) + "…" : text; s.until = time + 3 + Math.min(6, text.length*.055); }, hush = id => { speech.get(id)?.el.remove(); speech.delete(id); };
   net.on.said = m => { if (m.how === "from") last = m.name; line(m.how, m.how === "to" ? HOW.to + m.name : m.name + (HOW[m.how] ?? ""), m.text, m.name); if (m.how === "near") say(m.id, m.text); };
+  net.on.deep = () => { G.snd.play("stairs"); visit(net, G.F.me, G.view.find(v => v.unit === G.F.me)?.person.locks); };
   const note = net.on.note; net.on.note = m => m.talk ? line("note", "", m.text) : note(m); const place = net.on.place; net.on.place = (m, me) => { for (const id of [...speech.keys()]) hush(id); place(m, me); };
   const vp = new Matrix(), q = new Vector3();
   return { line, open, speech, get lines() { return [...lines.children].map(p => p.textContent); },

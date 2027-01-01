@@ -1,0 +1,12 @@
+/* the great dungeon as a walk: only your portrait, the titles and the sights stay of the interface */
+#ui.deep :is(#bar,#side,#group,#menu,#chat,.unit.foe){display:none}
+#line{z-index:6;font:600 clamp(17px,2.3vh,30px)/1.35 Grenze,Georgia,serif;color:#f3ecd8;text-shadow:0 0 2px #000,0 1px 3px #000,0 0 12px rgba(0,0,0,.8);position:fixed;left:50%;top:auto;bottom:11vh;transform:translateX(-50%);max-width:92vw;text-align:center;pointer-events:none;background:none;border:0}
+#sights{left:50%;top:50%;width:64rem;transform:translate(-50%,-50%);display:grid;gap:.4rem;z-index:90}
+#sights .list{display:grid;grid-template-columns:1fr 1fr;gap:.5rem 1.4rem;margin:0 0 1.4rem}
+#ui #sights .list button{display:block;text-align:left;padding:.7rem 1.2rem .8rem;border-left:.3rem solid transparent;background:linear-gradient(90deg,rgba(255,255,255,.055),transparent)}
+#ui #sights .list button:is(:hover,:focus-visible){border-left-color:var(--amber);background:linear-gradient(90deg,rgba(246,195,103,.20),transparent);outline:none}
+#sights .list b{display:block;font:600 2.1rem/2.4rem Grenze,Georgia,serif;color:#f6ddab}
+#sights .list span{display:block;font-size:1.55rem;line-height:1.9rem;color:#b9c1c3}
+#sights .row{display:grid;grid-template-columns:13rem 1fr 6rem;align-items:center;gap:1.4rem;min-height:3.8rem;font-size:1.8rem}
+#sights .row output{text-align:right;font:600 1.8rem/2rem Grenze,Georgia,serif}
+#sights footer{display:flex;justify-content:space-between;margin-top:1.4rem}

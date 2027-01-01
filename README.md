@@ -9,6 +9,7 @@ Early days. There is an island with a village, trees and enemies for levels 1 to
 ## What works
 - Moving, jumping and fighting with other players, checked by the server 20 times a second
 - **The Old Crypts and the Old Cellars**: ten floors joined by their stairs, for levels 1 to 10: fight your way down and you are about as strong as each floor when you get there. Alone or with your group, a new layout on every visit. Once you have been on floor 6 you may begin there. Skeletons, spiders, rats, beetles and bats sleep, wander, notice you and follow you round corners
+- **A look at the great dungeon of the late game**: type `/dungeon` in the chat, or open `deep.html`. Twelve sights, from the bridge by the great lantern down to the lava; nobody attacks you there yet
 - Sword, axe, mace and shield. With a small shield you can turn a blow aside at the right moment and strike back
 - **One great window of glass** instead of a skill tree: 708 panes, two for every level, six ways to go and paths between them
 - Loot, coins, a bag and gear that everybody sees on you. Guarded chests on every floor: each of your group finds their own things in them
