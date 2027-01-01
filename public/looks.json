@@ -1,11 +1,19 @@
 [
- { "look": 1, "slot": "chest", "name": "Worn Wool Tunic", "m": true, "f": true, "swell": "tunic", "paint": ["body", "hem", "cuff"], "add": ["hem", "cuff"] },
- { "look": 2, "slot": "legs", "name": "Mended Wool Trousers", "m": true, "f": true, "swell": "trousers", "paint": ["body"], "add": [] },
- { "look": 3, "slot": "waist", "name": "Plain Leather Belt", "m": true, "f": true, "paint": ["body"], "add": [] },
- { "look": 4, "slot": "feet", "name": "Soft Leather Boots", "m": true, "f": true, "swell": "boot_soft", "paint": ["body", "top"], "add": ["top"] },
- { "look": 5, "slot": "chest", "name": "Laced Leather Jerkin", "m": true, "f": true, "swell": "jerkin", "paint": ["body", "hem", "cuff"], "add": ["hem", "cuff"] },
- { "look": 6, "slot": "legs", "name": "Moss Trousers", "m": true, "f": true, "swell": "trousers", "paint": ["body"], "add": [] },
- { "look": 7, "slot": "feet", "name": "Tall Laced Boots", "m": true, "f": true, "swell": "boot_tall", "paint": ["body"], "add": [] },
- { "look": 8, "slot": "wrists", "name": "Leather Bracers", "m": true, "f": true, "swell": "bracer", "paint": ["body"], "add": [] },
- { "look": 9, "slot": "hands", "name": "Fingerless Gloves", "m": true, "f": true, "swell": "glove", "paint": ["body"], "add": [] }
+ {"look": 1, "slot": "chest", "name": "Worn Wool Tunic", "m": true, "f": true, "swell": "tunic", "paint": ["body", "hem", "cuff"], "add": ["hem", "cuff"]},
+ {"look": 2, "slot": "legs", "name": "Mended Wool Trousers", "m": true, "f": true, "swell": "trousers", "paint": ["body"], "add": []},
+ {"look": 3, "slot": "waist", "name": "Plain Leather Belt", "m": true, "f": true, "paint": ["body"], "add": []},
+ {"look": 4, "slot": "feet", "name": "Soft Leather Boots", "m": true, "f": true, "swell": "boot_soft", "paint": ["body", "top"], "add": ["top"]},
+ {"look": 5, "slot": "chest", "name": "Laced Leather Jerkin", "m": true, "f": true, "swell": "jerkin", "paint": ["body", "hem", "cuff"], "add": ["hem", "cuff"]},
+ {"look": 6, "slot": "legs", "name": "Moss Trousers", "m": true, "f": true, "swell": "trousers", "paint": ["body"], "add": []},
+ {"look": 7, "slot": "feet", "name": "Tall Laced Boots", "m": true, "f": true, "swell": "boot_tall", "paint": ["body"], "add": []},
+ {"look": 8, "slot": "wrists", "name": "Leather Bracers", "m": true, "f": true, "swell": "bracer", "paint": ["body"], "add": []},
+ {"look": 9, "slot": "hands", "name": "Fingerless Gloves", "m": true, "f": true, "swell": "glove", "paint": ["body"], "add": []},
+ {"look": 10, "slot": "chest", "name": "Iron Mail Shirt", "m": true, "f": true, "swell": "mail", "paint": ["body", "hem", "cuff"], "add": ["hem", "cuff"]},
+ {"look": 11, "slot": "legs", "name": "Iron-kneed Breeches", "m": true, "f": true, "swell": "trousers", "paint": ["body"], "add": []},
+ {"look": 12, "slot": "waist", "name": "Plated War Belt", "m": true, "f": true, "paint": ["body"], "add": []},
+ {"look": 13, "slot": "feet", "name": "Iron-shod Boots", "m": true, "f": true, "swell": "boot_tall", "paint": ["body"], "add": []},
+ {"look": 14, "slot": "hands", "name": "Plated Gauntlets", "m": true, "f": true, "swell": "glove", "paint": ["body"], "add": []},
+ {"look": 15, "slot": "wrists", "name": "Splinted Bracers", "m": true, "f": true, "swell": "bracer", "paint": ["body"], "add": []},
+ {"look": 16, "slot": "shoulders", "name": "Iron Shoulder Plates", "m": true, "f": true, "swell": "pad", "paint": ["pad"], "add": ["pad"]},
+ {"look": 17, "slot": "head", "name": "Riveted Iron Helm", "m": true, "f": true, "swell": "helm", "paint": ["helm"], "add": ["helm"]}
 ]

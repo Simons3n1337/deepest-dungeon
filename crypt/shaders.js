@@ -77,8 +77,8 @@ uniform highp sampler2D tSwell;
 #endif
 vec4 wears(int k){ return texelFetch(tBones, ivec2(246 + k, int(world0.x + .5)), 0); }
 #ifdef BODY
-// under clothes the body gets thicker and smoother: legs, feet, chest, wrists, hands, each lying over the ones before
-void dress(inout vec3 p, inout vec3 n){ vec4 a = wears(0); float s[5]; s[0] = a.x; s[1] = a.y; s[2] = a.z; s[3] = a.w; s[4] = wears(1).x; vec3 d = vec3(0.), e = vec3(0.); for (int i = 0; i < 5; i++) { if (s[i] < .5) continue; int at = int(world0.y + .5) + ((int(s[i] + .5) - 1)*int(world0.z + .5) + gl_VertexID)*2; vec4 u = texelFetch(tSwell, ivec2(at & 2047, at >> 11), 0), v = texelFetch(tSwell, ivec2((at & 2047) + 1, at >> 11), 0); d = d*(1. - u.w) + u.xyz; e = e*(1. - u.w) + v.xyz; } p += d; n += e; }
+// under clothes the body gets thicker and smoother: legs, feet, chest, wrists, hands, head (ears lie flat under a helmet), shoulders (the sleeve lies flat under plates), each lying over the ones before
+void dress(inout vec3 p, inout vec3 n){ vec4 a = wears(0); float s[7]; s[0] = a.x; s[1] = a.y; s[2] = a.z; s[3] = a.w; s[4] = wears(1).x; s[5] = wears(1).y; s[6] = wears(1).w; vec3 d = vec3(0.), e = vec3(0.); for (int i = 0; i < 7; i++) { if (s[i] < .5) continue; int at = int(world0.y + .5) + ((int(s[i] + .5) - 1)*int(world0.z + .5) + gl_VertexID)*2; vec4 u = texelFetch(tSwell, ivec2(at & 2047, at >> 11), 0), v = texelFetch(tSwell, ivec2((at & 2047) + 1, at >> 11), 0); d = d*(1. - u.w) + u.xyz; e = e*(1. - u.w) + v.xyz; } p += d; n += e; }
 #endif
 ${CARRY}#define WORLD pose()
 #elif defined(PLANT) || defined(CARVED)
@@ -91,7 +91,7 @@ ${CARRY}#define WORLD pose()
 uniform vec4 eyeAt; uniform float lidTab[26], faceT;
 float hs(float n){ return fract(sin(n*12.9898 + 4.1)*43758.5453); }
 float wink(float q){ return smoothstep(0., .065, q)*(1. - smoothstep(.10, .25, q)); }
-float blinking(float who){ float T = 3.9 + 1.9*hs(who), u = faceT/T + hs(who + 3.)*9., k = floor(u), q = (u - k)*T - .4 - 2.6*hs(k + who*13.); return max(wink(q), step(.80, hs(k*1.7 + who))*wink(q - .34)); }
+float blinking(float who){ if (faceT < 0.) return 0.; /* held still for a portrait */ float T = 3.9 + 1.9*hs(who), u = faceT/T + hs(who + 3.)*9., k = floor(u), q = (u - k)*T - .4 - 2.6*hs(k + who*13.); return max(wink(q), step(.80, hs(k*1.7 + who))*wink(q - .34)); }
 #endif
 #ifdef LIDS
 // LIDS 1: skin, LIDS 2: lashes, which go with the edge as a whole. The lid is told from the brow by its distance from the middle of the eye
@@ -108,14 +108,14 @@ void lids(inout vec3 p){ vec3 d = vec3(abs(p.x) - eyeAt.x, p.y - eyeAt.y, eyeAt.
   p.y = eyeAt.y + r*sin(a); p.z = eyeAt.z - r*cos(a); }
 #endif
 #ifdef GAZE
-vec2 gaze(float who){ vec2 g[2]; float T = 1.5 + 1.1*hs(who + 7.), u = faceT/T + hs(who + 5.)*9., k = floor(u); for (int i = 0; i < 2; i++) { float n = k - 1. + float(i); vec2 v = vec2(hs(n*3.1 + who), hs(n*5.7 + who + 2.))*2. - 1.; g[i] = v*step(.38, hs(n*7.3 + who)); } return mix(g[0], g[1], smoothstep(0., .055, (u - k)*T))*vec2(.0150, .0055)*(1. - clamp(wears(4).w, 0., 1.)); }
+vec2 gaze(float who){ if (faceT < 0.) return vec2(0.); vec2 g[2]; float T = 1.5 + 1.1*hs(who + 7.), u = faceT/T + hs(who + 5.)*9., k = floor(u); for (int i = 0; i < 2; i++) { float n = k - 1. + float(i); vec2 v = vec2(hs(n*3.1 + who), hs(n*5.7 + who + 2.))*2. - 1.; g[i] = v*step(.38, hs(n*7.3 + who)); } return mix(g[0], g[1], smoothstep(0., .055, (u - k)*T))*vec2(.0150, .0055)*(1. - clamp(wears(4).w, 0., 1.)); }
 #endif
 ${TONES_VERT}${VISAGE_VERT}${MARK_VERT}void main(){ mat4 W_ = WORLD; vec3 pp = position, nn = normal.xyz;
 #ifdef BODY
 dress(pp, nn); GEAR = wears(2); GEAR5 = wears(3).xy;
 #endif
 #ifdef ADDED
-GEAR = wears(4)[ADDED] - 1.;
+GEAR = wears(ADDED/4)[ADDED%4] - 1.;
 #endif
 #ifdef LIDS
 lids(pp);
@@ -200,8 +200,8 @@ uniform highp sampler2D tSwell;
 #endif
 vec4 wears(int k){ return texelFetch(tBones, ivec2(246 + k, int(world0.x + .5)), 0); }
 #ifdef BODY
-// under clothes the body gets thicker and smoother: legs, feet, chest, wrists, hands, each lying over the ones before
-void dress(inout vec3 p, inout vec3 n){ vec4 a = wears(0); float s[5]; s[0] = a.x; s[1] = a.y; s[2] = a.z; s[3] = a.w; s[4] = wears(1).x; vec3 d = vec3(0.), e = vec3(0.); for (int i = 0; i < 5; i++) { if (s[i] < .5) continue; int at = int(world0.y + .5) + ((int(s[i] + .5) - 1)*int(world0.z + .5) + gl_VertexID)*2; vec4 u = texelFetch(tSwell, ivec2(at & 2047, at >> 11), 0), v = texelFetch(tSwell, ivec2((at & 2047) + 1, at >> 11), 0); d = d*(1. - u.w) + u.xyz; e = e*(1. - u.w) + v.xyz; } p += d; n += e; }
+// under clothes the body gets thicker and smoother: legs, feet, chest, wrists, hands, head (ears lie flat under a helmet), shoulders (the sleeve lies flat under plates), each lying over the ones before
+void dress(inout vec3 p, inout vec3 n){ vec4 a = wears(0); float s[7]; s[0] = a.x; s[1] = a.y; s[2] = a.z; s[3] = a.w; s[4] = wears(1).x; s[5] = wears(1).y; s[6] = wears(1).w; vec3 d = vec3(0.), e = vec3(0.); for (int i = 0; i < 7; i++) { if (s[i] < .5) continue; int at = int(world0.y + .5) + ((int(s[i] + .5) - 1)*int(world0.z + .5) + gl_VertexID)*2; vec4 u = texelFetch(tSwell, ivec2(at & 2047, at >> 11), 0), v = texelFetch(tSwell, ivec2((at & 2047) + 1, at >> 11), 0); d = d*(1. - u.w) + u.xyz; e = e*(1. - u.w) + v.xyz; } p += d; n += e; }
 #endif
 ${CARRY}#define WORLD pose()
 #elif defined(PLANT) || defined(CARVED)
@@ -492,10 +492,10 @@ ${MARK.after}#endif
 #endif
 #ifdef BODY
   // what is painted on the body, from the innermost layer to the outermost
-  float cover = 0.; vec3 cn = vec3(.5, .5, 1.); for (int i = 0; i < 6; i++) { float l = (i < 4 ? GEAR[i] : GEAR5[i - 4]) - 1.; if (l < -.5) continue; vec4 g = texture(tGear, vec3(U, l)); if (g.a < .003) continue; alb = mix(alb, lin(g.rgb), g.a); cn = mix(cn, texture(tGearN, vec3(U, l)).xyz, g.a); cover = max(cover, g.a); }
+  float cover = 0., iron = 0.; vec3 cn = vec3(.5, .5, 1.); for (int i = 0; i < 6; i++) { float l = (i < 4 ? GEAR[i] : GEAR5[i - 4]) - 1.; if (l < -.5) continue; vec4 g = texture(tGear, vec3(U, l)); if (g.a < .003) continue; alb = mix(alb, lin(g.rgb), g.a); vec4 gn = texture(tGearN, vec3(U, l)); cn = mix(cn, gn.xyz, g.a); iron = mix(iron, 1. - gn.a, g.a); cover = max(cover, g.a); }      // the fourth number of a bump picture: 1 cloth and leather, 0 bare metal
 #endif
 #ifdef ADDED
-  alb = lin(texture(tGear, vec3(U, GEAR)).rgb);
+  alb = lin(texture(tGear, vec3(U, GEAR)).rgb); float iron = 0.;
 #endif
 #ifdef EMBER
   { vec2 e = P.xz/12.; vec2 o = vec2(vn(vec3(e*2.2, time*.035)), vn(vec3(e*2.2 + 7., time*.03)))*.15; alb = lin(texture2D(tAlb, e + o).rgb);      // crust that drifts very slowly
@@ -516,7 +516,7 @@ ${MARK.after}#endif
 #ifdef BODY
   n = bump(n, mix(texture2D(tNor, U).xyz, cn, cover), mix(NORMALMAP, .60, cover));
 #elif defined(ADDED)
-  if (inside < .5) n = bump(n, texture(tGearN, vec3(U, GEAR)).xyz, .55);
+  if (inside < .5) { vec4 gn = texture(tGearN, vec3(U, GEAR)); n = bump(n, gn.xyz, .55); iron = 1. - gn.a; }
 #elif defined(JOIN)
   { vec3 m = bump(n, texture2D(tNor, U).xyz, NORMALMAP); if (jw > 0.) m = normalize(mix(m, bumpAt(n, textureGrad(tNor, FT.xy, ja, jb).xyz, NORMALMAP, ja, jb), jw)); n = m; }
 #elif defined(SOFT_STONE)
@@ -878,7 +878,10 @@ ${MARK.after}#endif
 #endif
 #ifdef SHINE
 #ifdef BODY
-  gloss *= 1. - .85*cover;
+  gloss *= 1. - .85*cover + 2.6*iron;
+#endif
+#ifdef ADDED
+  gloss *= iron;
 #endif
   col += gloss*SHINEK*open*footLight;
 #endif

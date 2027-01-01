@@ -1,7 +1,9 @@
 // Everything a person can wear. looks.json lists the pieces; a piece may (1) swell the body under it, (2) paint on the body, (3) bring an added shape, only where the outline changes: a hem, a wide sleeve, the folded top of a boot.
 // All paintings of one kind lie in one stack of pictures, so everybody can wear something different and is still drawn together.
 import { RawTexture2DArray, RawTexture, Constants, Texture } from "@babylonjs/core";
-export const SLOTS = ["head", "neck", "shoulders", "back", "chest", "wrists", "hands", "waist", "legs", "feet", "ring1", "ring2", "main", "off"], ON_BODY = ["legs", "feet", "chest", "waist", "wrists", "hands"], FAMILY = ["hem", "cuff", "top"];
+export const SLOTS = ["head", "neck", "shoulders", "back", "chest", "wrists", "hands", "waist", "legs", "feet", "ring1", "ring2", "main", "off"], ON_BODY = ["legs", "feet", "chest", "waist", "wrists", "hands"], FAMILY = ["hem", "cuff", "top", "pad", "helm"],
+  // where a person keeps the number of the picture on each added shape: see wears() in shaders.js
+  PLACE = { hem: 16, cuff: 17, top: 18, pad: 14, helm: 15 };
 export async function wardrobe(scene) {
   const engine = scene.getEngine(), gl = engine._gl, list = await fetch("/looks.json").then(r => r.json()), looks = new Map(list.map(l => [l.look, l])), stacks = {}, jobs = [];
   const picture = async f => createImageBitmap(await fetch("/gear/" + f).then(r => { if (!r.ok) throw new Error("no picture " + f); return r.blob(); }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
