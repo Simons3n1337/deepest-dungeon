@@ -38,7 +38,7 @@ export class NetFight extends Fight {
   }
   happen({ type, no = 0, ...e }, out) {          // no: in this order it happened on the server. A blow that waited is shown late, so its health may be older or newer than what is known: the newest counts
     const health = (u, hp) => { if (no < (u.hpNo ?? 0)) return; u.hp = hp; u.hpNo = no; };
-    if (type === "unit") { const u = this.units.get(e.id); if (!u) return; if (u === this.me) { delete e.sex; if (e.open > 0) { if (this.struck === this.time) this.struck = null; else { this.opens = [this.time, e.open]; delete e.open; } } else if (e.open === 0) this.opens = null; } if ("hp" in e) { health(u, e.hp); delete e.hp; } Object.assign(u, e); this.on?.changed(u); return; }
+    if (type === "unit") { const u = this.units.get(e.id); if (!u) return; if (u === this.me) { delete e.sex; delete e.hair; delete e.beard; if (e.open > 0) { if (this.struck === this.time) this.struck = null; else { this.opens = [this.time, e.open]; delete e.open; } } else if (e.open === 0) this.opens = null; } if ("hp" in e) { health(u, e.hp); delete e.hp; } Object.assign(u, e); this.on?.changed(u); return; }
     if (type === "open") { const c = this.chests[e.chest]; if (!c) return; c.open = true; e.chest = c; }      // even if whoever opened it has just left
     for (const k of ["by", "to", "who", "from"]) if (k in e && typeof e[k] !== "string" && !(e[k] = this.units.get(e[k]))) return;      // from can also be a word: how somebody lay who gets up now
     if (type === "notice") e.who.down = null; if (type === "revive" && e.who === this.me) { this.me.target = null; this.me.attacking = false; }

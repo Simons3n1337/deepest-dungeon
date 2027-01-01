@@ -2,7 +2,7 @@
 import { Fight, WEAPONS, RULES, WANES, plain, PRIVATE } from "../combat.js"; import { LASTING, ADDING } from "../powers.js"; import { advance as step, QUANTUM } from "../shared/fixed.js";
 import { motionSamples } from "./motion.js";
 import { newMover, packTurn, unpackTurn, UNIT } from "../shared/move.js"; import { MAPS, spawn, free } from "../shared/maps.js";
-import { readFileSync } from "node:fs"; import { WORN } from "../growth.js"; import { pack } from "../shared/looks.js";
+import { readFileSync } from "node:fs"; import { WORN } from "../growth.js"; import { pack } from "../shared/looks.js"; import { groomed } from "../shared/hair.js";
 import { TICK, writeSamples, writeWorld, SELDOM } from "../shared/proto.js"; import { KINDS } from "./kinds.js"; import { Den } from "./den.js"; import { GONE } from "./crypts.js"; import { DOORS, below, byDoor, byLadder, byStairs } from "../shared/doors.js"; import { Folk } from "./folk.js"; import { Groups } from "./groups.js"; import { save, need, TOP, BAG, clean } from "../growth.js";
 
 const LEAD = 1, DRIFT = 1.02;               // a player's steps may bunch up by 1 s of movement (a hiccup in the line), and clocks may differ by 2 %. More than that is dropped
@@ -16,7 +16,7 @@ export const cleanText = s => (typeof s === "string" ? s : "").normalize("NFC").
 export const cleanName = s => String(s ?? "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N} '-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16).trim();
 
 class Player {
-  constructor(key, send) { this.key = key; this.send = send; this.name = ""; this.sex = "f"; this.weapon = "sword"; this.S = null; this.queue = []; this.ack = 0; this.epoch = 0; this.t = 0; this.credit = LEAD; this.heard = 0; this.dropped = 0; this.last = {}; this.home = null; this.id = 0; this.saved = 0; this.keptAt = 0; this.breath = -1e9; }     // saved: the number of the character in the store, 0 = a guest, forgotten after a while
+  constructor(key, send) { this.key = key; this.send = send; this.name = ""; this.sex = "f"; this.hair = this.beard = 1; this.weapon = "sword"; this.S = null; this.queue = []; this.ack = 0; this.epoch = 0; this.t = 0; this.credit = LEAD; this.heard = 0; this.dropped = 0; this.last = {}; this.home = null; this.id = 0; this.saved = 0; this.keptAt = 0; this.breath = -1e9; }     // saved: the number of the character in the store, 0 = a guest, forgotten after a while
   // carry out the steps that have arrived. Whoever sends more movement than time has passed gets no further than anybody else
   run(now, elapsed, map, out) {
     this.credit = Math.min(LEAD, this.credit + elapsed*DRIFT); const S = this.S, down = this.unit.hp <= 0, had = this.queue.length;
@@ -46,7 +46,7 @@ const signs = u => Object.fromEntries(SIGNS.filter(k => u[k] > 0).map(k => [k, +
 export class Place {
   constructor(id, kind, members, rnd, floor = null) { const k = KINDS[kind], name = floor?.name ?? k.map, map = floor?.map ?? MAPS[k.map]; Object.assign(this, { id, kind, members, floor, map, mapName: name, rnd, players: new Set(), n: 0, tick: 0, emptied: 0, said: new Map(), close: CLOSE }); this.fight = floor ? new Den({ rnd, foes: floor.foes, chests: floor.chests ?? [], start: map.start, map, exits: [floor.down, ...(floor.up.stairs ? [floor.up] : [])] }) : new Fight({ alone: false, grows: true, rnd, foes: k.foes, start: map.start, map, away: k.away }); this.folk = new Folk(this.fight, k.folk); this.units = this.fight.units; for (const u of this.units.values()) u.told = this.look(u); }
   freeId() { do this.n = this.n % 59999 + 1; while (this.units.has(this.n)); return this.n; }                      // players 1 to 59999, enemies from 60000 (combat.js)
-  look(u) { return { hp: Math.ceil(u.hp), ...(u.pw ? { shell: Math.ceil(u.shell), trap: spot(u.snare), coals: u.fires.map(spot).join(";") } : {}), weapon: u.weapon, shield: u.shield ?? null, state: u.state, gone: u.gone, sex: u.sex, name: u.name, level: u.level, max: u.max, wears: !u.player ? u.wears ?? "" : WORN.includes("chest") ? pack(u.gear, LOOKS) : START, ...(u.beast ? { beast: u.beast, down: u.down ?? null, roof: u.roof } : {}) }; }       // what everybody may know about somebody
+  look(u) { return { hp: Math.ceil(u.hp), ...(u.pw ? { shell: Math.ceil(u.shell), trap: spot(u.snare), coals: u.fires.map(spot).join(";") } : {}), weapon: u.weapon, shield: u.shield ?? null, state: u.state, gone: u.gone, sex: u.sex, name: u.name, level: u.level, max: u.max, wears: !u.player ? u.wears ?? "" : WORN.includes("chest") ? pack(u.gear, LOOKS) : START, ...(u.beast ? { beast: u.beast, down: u.down ?? null, roof: u.roof } : groomed(u.sex, u.player ?? u)) }; }       // what everybody may know about somebody
   card(u) { const S = u.player?.S; return { id: u.id, team: u.team, ...own(this.look(u)), ...signs(u), x: u.x, y: u.y, z: S ? S.z : this.map.gz(u.x, u.y), h: u.h }; }
   tell(o, but) { const s = JSON.stringify(o); for (const p of this.players) if (p !== but) p.send(s); }
 
@@ -127,10 +127,10 @@ export class World {
   join(hello, send, now = this.time) {
     let key = typeof hello.key === "string" && hello.key.length <= 64 ? hello.key : null, guest = hello.guest === true; const old = key && this.players.get(key); if (old) { if (hello.again === true) { old.close?.("again"); this.leave(old, now); } else { key = null; guest = true; } }
     const lately = key && this.memory.get(key), kept = !lately && key && this.store?.find("browser", key), known = lately?.is ?? kept; if (!known) key = crypto.randomUUID(); const p = new Player(key, send);
-    if (lately) Object.assign(p, lately.is); else if (kept) Object.assign(p, { name: kept.name, sex: kept.sex, weapon: kept.weapon, hp: kept.hp, grown: kept.growth, home: this.settle(kept.at), saved: kept.id });
-    else { p.name = this.freeName(cleanName(hello.name), p); if (SEXES.includes(hello.sex)) p.sex = hello.sex; if (Object.hasOwn(WEAPONS, hello.weapon)) p.weapon = hello.weapon; }
+    if (lately) Object.assign(p, lately.is); else if (kept) Object.assign(p, { name: kept.name, sex: kept.sex, ...groomed(kept.sex, kept), weapon: kept.weapon, hp: kept.hp, grown: kept.growth, home: this.settle(kept.at), saved: kept.id });
+    else { p.name = this.freeName(cleanName(hello.name), p); if (SEXES.includes(hello.sex)) p.sex = hello.sex; Object.assign(p, groomed(p.sex, hello)); if (Object.hasOwn(WEAPONS, hello.weapon)) p.weapon = hello.weapon; }
     this.players.set(key, p); this.memory.delete(key); let place = lately && this.places.get(lately.place); if (!place || (place.members && !place.members.has(key))) place = null; const at = place ? lately.at : p.home ?? spawn(MAPS.island, this.rnd);
-    if (!known && !guest && this.store) p.saved = this.store.create("browser", key, { name: p.name, sex: p.sex, weapon: p.weapon, hp: 80, at }); p.keptAt = now;
+    if (!known && !guest && this.store) p.saved = this.store.create("browser", key, { name: p.name, sex: p.sex, hair: p.hair, beard: p.beard, weapon: p.weapon, hp: 80, at }); p.keptAt = now;
     send(JSON.stringify({ type: "welcome", key, name: p.name, guest: !p.saved })); (place ?? this.find("island", key)).add(p, at, now); this.groups.back(p); return p;
   }
   // the island may have been rebuilt since: a spot that is inside something now, or in deep water, or on a cliff, gives way to the nearest free one
@@ -145,9 +145,9 @@ export class World {
     return n ? { ...n, h } : spawn(m, this.rnd);
   }
   // what the store keeps: who you are, and your spot on the island. The dead get up at the start
-  record(p) { const { x, y, z, h } = p.S, dead = p.unit.hp <= 0; return { id: p.saved, name: p.name, sex: p.sex, weapon: p.unit.weapon, growth: save(p.unit), hp: dead ? p.unit.max : p.unit.hp, at: dead ? spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null) : KINDS[p.place.kind].shared ? { x, y, z, h } : p.home ?? spawn(MAPS.island, this.rnd) }; }
+  record(p) { const { x, y, z, h } = p.S, dead = p.unit.hp <= 0; return { id: p.saved, name: p.name, sex: p.sex, hair: p.hair, beard: p.beard, weapon: p.unit.weapon, growth: save(p.unit), hp: dead ? p.unit.max : p.unit.hp, at: dead ? spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null) : KINDS[p.place.kind].shared ? { x, y, z, h } : p.home ?? spawn(MAPS.island, this.rnd) }; }
   keep(list) { const all = list.filter(p => p.saved && p.place); if (this.store && all.length) try { this.store.saveAll(all.map(p => this.record(p))); } catch (e) { console.error("saving:", e.message); } for (const p of list) p.keptAt = this.time; }
-  leave(p, now = this.time) { if (this.players.get(p.key) !== p) return; this.keep([p]); this.groups.away(p); const { x, y, z, h } = p.S, dead = p.unit.hp <= 0, place = p.place.id, start = dead && spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null); p.place.remove(p, now); this.players.delete(p.key); this.memory.set(p.key, { until: now + MEMORY, place: dead ? null : place, is: { name: p.name, sex: p.sex, weapon: p.weapon, hp: p.hp, home: dead ? start : p.home, saved: p.saved, grown: p.grown, cool: p.cool, piles: p.piles }, at: { x, y, z, h } }); }
+  leave(p, now = this.time) { if (this.players.get(p.key) !== p) return; this.keep([p]); this.groups.away(p); const { x, y, z, h } = p.S, dead = p.unit.hp <= 0, place = p.place.id, start = dead && spawn(MAPS.island, this.rnd, KINDS[p.place.kind].shared ? p.S : null); p.place.remove(p, now); this.players.delete(p.key); this.memory.set(p.key, { until: now + MEMORY, place: dead ? null : place, is: { name: p.name, sex: p.sex, hair: p.hair, beard: p.beard, weapon: p.weapon, hp: p.hp, home: dead ? start : p.home, saved: p.saved, grown: p.grown, cool: p.cool, piles: p.piles }, at: { x, y, z, h } }); }
 
   // everybody has breath for WORDS lines (or invitations) at once and gets it back little by little
   breathe(p, no) { const now = this.time; p.breath = Math.max(p.breath, now - WORDS*BREATH); if (p.breath + BREATH > now) { p.send(JSON.stringify({ type: "note", text: no, talk: true })); return false; } p.breath += BREATH; return true; }
@@ -197,7 +197,7 @@ export class World {
   // your steps, in order. false = nonsense, hang up
   steps(p, m) { if (m.epoch !== p.epoch) return true; if (p.queue.length + m.steps.length > 600) return false; let seq = m.first; for (const c of m.steps) { if (seq > (p.queue.at(-1)?.seq ?? p.ack)) { c.seq = seq; p.queue.push(c); } seq++; } return true; }
   ask(p, m) {
-    if (m.type === "go") this.go(p, m.kind, m.to); else if (m.type === "talk") this.talk(p, m); else if (m.type === "group") this.groups.ask(p, m); else if (m.type === "call") { if (cleanName(m.name)) p.name = p.unit.name = this.freeName(m.name, p); this.keep([p]); } else if (m.type === "look") { if (SEXES.includes(m.sex)) p.sex = p.unit.sex = m.sex; } else if (m.type === "cheat" && m.floor && p.place.cheat && p.place.delve && below(+m.floor)) this.toFloor(p, +m.floor); else p.place.ask(p, m);
+    if (m.type === "go") this.go(p, m.kind, m.to); else if (m.type === "talk") this.talk(p, m); else if (m.type === "group") this.groups.ask(p, m); else if (m.type === "call") { if (cleanName(m.name)) p.name = p.unit.name = this.freeName(m.name, p); this.keep([p]); } else if (m.type === "look") { if (SEXES.includes(m.sex)) p.sex = p.unit.sex = m.sex; Object.assign(p, groomed(p.sex, m, p)); } else if (m.type === "cheat" && m.floor && p.place.cheat && p.place.delve && below(+m.floor)) this.toFloor(p, +m.floor); else p.place.ask(p, m);
   }
   step(now) { const elapsed = this.now === null ? TICK : Math.max(0, now - this.now); this.now = this.time = now; for (const place of this.places.values()) { if (place.players.size) place.step(now, elapsed); else if (place.members && (place.delve ? !place.delve.inside && now - place.delve.emptied > KINDS[place.kind].keeps : now - place.emptied > EMPTY)) { this.places.delete(place.id); if (place.floor && ![...this.places.values()].some(q => q.mapName === place.mapName)) delete MAPS[place.mapName]; } } const due = [...this.players.values()].filter(p => now - p.keptAt > SAVE); if (due.length) this.keep(due); if (this.memory.size) for (const [k, m] of this.memory) if (m.until < now) { this.memory.delete(k); this.groups.forget(k); } this.groups.step(now); }
 }

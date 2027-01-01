@@ -7,8 +7,9 @@ const LAND = MAPS.island, near = (x, y, room = .6) => { const p = free(LAND, x, 
 const BANDS = {
   scavenger: ["Ruin scavenger", "1,6,4", "5,2,4", "1,2,8", "5,6,7,8", "1,6,3,9", "5,2,4,8"], robber: ["Road robber", "5,2,3,4", "1,6,7,9", "5,6,3,7", "5,2,4,8,9"], thief: ["Field thief", "1,6,4", "1,2,9", "5,6,4", "1,2,3,7"],
   poacher: ["Mere poacher", "5,6,7", "1,6,3,7,9", "5,2,7,8", "5,6,3,4"], outlaw: ["Pinewood outlaw", "5,6,3,7,8", "5,6,7,9", "1,6,3,7,8", "5,2,3,7,8,9"], grave: ["Grave robber", "5,2,7,9", "1,2,3,7,9", "5,2,3,4,8", "5,6,7,8,9"], guard: ["Vault guard", "5,2,3,7,8,9", "5,6,3,7,8,9"] };
+const ROUGH = { m: [[6, 3], [5, 9], [3, 8], [2, 7], [8, 5], [7, 6], [5, 3]], f: [[8], [10], [2], [3], [5]] };      // hair and beard of those who sleep in the open (shared/hair.js). Every pair has its portrait: public/ui/face_foe_*
 const ARMS = ["sword", "axe", "mace", "sword", "mace", "axe", "axe"]; let count = 0;
-const foe = (band, level, o) => { const [name, ...looks] = BANDS[band], i = count++; return { name, level, weapon: ARMS[i % 7], sex: i % 5 % 2 ? "f" : "m", wears: looks[i % looks.length], ...o }; };
+const foe = (band, level, o) => { const [name, ...looks] = BANDS[band], i = count++, sex = i % 5 % 2 ? "f" : "m", [hair, beard = 1] = ROUGH[sex][i % ROUGH[sex].length]; return { name, level, weapon: ARMS[i % 7], sex, hair, beard, wears: looks[i % looks.length], ...o }; };
 const alone = (band, ...spots) => spots.map(([x, y, level]) => foe(band, level, near(x, y)));
 // a camp: two at the fire, looking into it, the others on watch all round, far enough apart that one can be drawn away without the rest
 const camp = (band, [x, y], from, to, turn = .4) => [2.7, 2.7, 9.5, 10.5, 9.5, 10.5].map((r, i) => { const a = turn + (i < 2 ? i*1.9 : .6 + (i - 2)*Math.PI/2), p = near(x + Math.sin(a)*r, y + Math.cos(a)*r), level = Math.round(from + (to - from)*(i < 2 ? 1 : (i - 2)/3)); return foe(band, level, i < 2 ? { ...p, stroll: 0, face: towards(p.x, p.y, x, y) } : p); });
@@ -36,18 +37,18 @@ export const FOES = [
 
 // ---- villagers. round: [x, y, s to stay there, and where to look meanwhile]; between two such spots they walk on without a stop. Without a round they stay where they are
 export const FOLK = [
-  { name: "Villager", sex: "f", wears: "1,6,3,4", round: [[-5.0, -2.6, 6, 1, 0], [-8.2, -1.6], [-8.6, 5.0], [-8.5, 9.8, 4, 0, 30]] },
-  { name: "Villager", sex: "m", wears: "5,2,3,7", round: [[-8.4, 16.0, 5, 0, 4], [-8.24, 27.0], [-9.5, 34.0, 6, -58, 44]] },
-  { name: "Innkeeper", sex: "f", wears: "1,2,3,4", round: [[-84.0, 169.2, 9, -70, 163], [-82.0, 167.0], [-81.2, 166.2, 6, -79.2, 167]] },
-  { name: "Smith", sex: "m", wears: "5,2,3,7,9", round: [[-78.5, 152.6, 12, -80.2, 149.8], [-76.4, 155.6, 5, -70, 163]] },
-  { name: "Villager", sex: "f", wears: "1,6,3,7", round: [[-56.6, 171.3, 5, -63, 165], [-59.5, 169.4], [-61.5, 168.9, 8, -63.2, 168.6]] },
-  { name: "Villager", sex: "m", wears: "5,6,3,4", round: [[-64.2, 179.6, 5, -70, 165], [-69.4, 178.6], [-72.0, 173.4], [-77.2, 168.0, 10, -79.2, 167]] },
-  { name: "Villager", sex: "m", wears: "1,2,7", round: [[-100.6, 169.4, 6, -90, 160], [-98.0, 168.4], [-95.4, 164.4], [-94.0, 160.0], [-82.4, 160.3], [-73.5, 158.2, 9, -74.6, 157]] },
-  { name: "Trader", sex: "f", wears: "5,2,3,4", x: -66.15, y: 175.72, face: towards(-66.15, 175.72, -72, 174.9) },
-  { name: "Trader", sex: "m", wears: "1,6,3,7", x: -62.72, y: 155.72, face: towards(-62.72, 155.72, -61.9, 161.5) },
-  { name: "Priest", sex: "m", wears: "1,2,3,4", round: [[-54.6, 140.4, 9, -70, 160], [-56.6, 143.2], [-60.4, 143.6], [-61.2, 148.4, 11, -58.5, 149.5]] },
-  { name: "Farmer", sex: "m", wears: "1,6,3,7", round: [[-47.4, 186.9, 7, -60, 180], [-53.0, 185.2], [-58.4, 180.0], [-61.8, 174.2], [-62.0, 170.7, 6, -63.2, 168.6]] },
-  { name: "Farmer", sex: "f", wears: "1,2,4,9", round: [[-45.4, 185.6, 5, -30, 188], [-42.0, 182.6], [-36.0, 183.4], [-29.4, 188.0], [-25.4, 188.4, 12, -21.5, 187]] },
-  { name: "Miller", sex: "m", wears: "5,2,4", round: [[59.6, 198.2, 9, 50, 180], [58.6, 192.0], [55.4, 186.0, 8, 46, 168]] },
-  { name: "Fisher", sex: "f", wears: "1,6,3,7", round: [[163.2, 193.0, 11, 132, 190], [170.7, 193.2], [171.0, 199.5], [170.9, 202.6, 9, 169, 202.8]] },
+  { name: "Villager", sex: "f", hair: 1, wears: "1,6,3,4", round: [[-5.0, -2.6, 6, 1, 0], [-8.2, -1.6], [-8.6, 5.0], [-8.5, 9.8, 4, 0, 30]] },
+  { name: "Villager", sex: "m", hair: 2, beard: 1, wears: "5,2,3,7", round: [[-8.4, 16.0, 5, 0, 4], [-8.24, 27.0], [-9.5, 34.0, 6, -58, 44]] },
+  { name: "Innkeeper", sex: "f", hair: 4, wears: "1,2,3,4", round: [[-84.0, 169.2, 9, -70, 163], [-82.0, 167.0], [-81.2, 166.2, 6, -79.2, 167]] },
+  { name: "Smith", sex: "m", hair: 5, beard: 3, wears: "5,2,3,7,9", round: [[-78.5, 152.6, 12, -80.2, 149.8], [-76.4, 155.6, 5, -70, 163]] },
+  { name: "Villager", sex: "f", hair: 6, wears: "1,6,3,7", round: [[-56.6, 171.3, 5, -63, 165], [-59.5, 169.4], [-61.5, 168.9, 8, -63.2, 168.6]] },
+  { name: "Villager", sex: "m", hair: 3, beard: 9, wears: "5,6,3,4", round: [[-64.2, 179.6, 5, -70, 165], [-69.4, 178.6], [-72.0, 173.4], [-77.2, 168.0, 10, -79.2, 167]] },
+  { name: "Villager", sex: "m", hair: 1, beard: 2, wears: "1,2,7", round: [[-100.6, 169.4, 6, -90, 160], [-98.0, 168.4], [-95.4, 164.4], [-94.0, 160.0], [-82.4, 160.3], [-73.5, 158.2, 9, -74.6, 157]] },
+  { name: "Trader", sex: "f", hair: 7, wears: "5,2,3,4", x: -66.15, y: 175.72, face: towards(-66.15, 175.72, -72, 174.9) },
+  { name: "Trader", sex: "m", hair: 7, beard: 7, wears: "1,6,3,7", x: -62.72, y: 155.72, face: towards(-62.72, 155.72, -61.9, 161.5) },
+  { name: "Priest", sex: "m", hair: 8, beard: 2, wears: "1,2,3,4", round: [[-54.6, 140.4, 9, -70, 160], [-56.6, 143.2], [-60.4, 143.6], [-61.2, 148.4, 11, -58.5, 149.5]] },
+  { name: "Farmer", sex: "m", hair: 3, beard: 6, wears: "1,6,3,7", round: [[-47.4, 186.9, 7, -60, 180], [-53.0, 185.2], [-58.4, 180.0], [-61.8, 174.2], [-62.0, 170.7, 6, -63.2, 168.6]] },
+  { name: "Farmer", sex: "f", hair: 5, wears: "1,2,4,9", round: [[-45.4, 185.6, 5, -30, 188], [-42.0, 182.6], [-36.0, 183.4], [-29.4, 188.0], [-25.4, 188.4, 12, -21.5, 187]] },
+  { name: "Miller", sex: "m", hair: 1, beard: 4, wears: "5,2,4", round: [[59.6, 198.2, 9, 50, 180], [58.6, 192.0], [55.4, 186.0, 8, 46, 168]] },
+  { name: "Fisher", sex: "f", hair: 9, wears: "1,6,3,7", round: [[163.2, 193.0, 11, 132, 190], [170.7, 193.2], [171.0, 199.5], [170.9, 202.6, 9, 169, 202.8]] },
 ];

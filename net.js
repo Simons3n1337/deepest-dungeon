@@ -97,7 +97,7 @@ export class Net {
   hold(way, fn) { if (!this.slow && !this.shaky) return fn(); const r = this.rows[way], at = this.late[way] = Math.max(this.late[way], this.now() + (this.slow + Math.random()*this.shaky)/1000); r.push({ at, fn }); if (r.length === 1) this.pump(r); }
   pump(r) { setTimeout(() => { while (r.length && r[0].at <= this.now() + 5e-4) { const q = r.shift(); try { q.fn(); } catch (e) { console.error(e); } } if (r.length) this.pump(r); }, Math.max(0, (r[0].at - this.now())*1000)); }
   post(x) { const ws = this.ws; if (ws?.readyState === 1) this.hold(0, () => ws.readyState === 1 && ws.send(x)); }
-  say(o) { for (const k of ["sex", "weapon"]) if (k in o) this.who[k] = o[k]; if (this.ready) { this.flush(); this.post(JSON.stringify(o)); } }      // `who` is what we say of ourselves when we come back
+  say(o) { for (const k of ["sex", "hair", "beard", "weapon"]) if (k in o) this.who[k] = o[k]; if (this.ready) { this.flush(); this.post(JSON.stringify(o)); } }      // `who` is what we say of ourselves when we come back
   connect() {
     this.set(this.tries ? "again" : "connecting"); const ws = this.ws = new WebSocket(this.url); ws.binaryType = "arraybuffer";
     ws.onopen = () => this.post(JSON.stringify({ type: "hello", version: VERSION, again: this.known === true, ...this.who }));

@@ -29,7 +29,7 @@ bun run dev       # in a second terminal: the page
 
 Then open http://127.0.0.1:5193. A second browser is a second player. `bun run bots` brings company. Both listen on this computer only. [HOSTING.md](HOSTING.md) tells how to put it on a server for others.
 
-Press Escape in the game for the keys and settings. Adjust the camera with the mouse wheel or the Camera distance slider.
+Press Escape in the game for the keys and settings. Under Character you choose man or woman, hair and beard. Adjust the camera with the mouse wheel or the Camera distance slider.
 
 ## The workshop for dungeons
 The places that are not in the game yet can be walked through on a page of their own (one player, no server needed):
